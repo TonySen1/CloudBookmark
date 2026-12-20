@@ -76,10 +76,11 @@ jobs:
 
       - name: Update Docker Hub overview from README
         if: steps.meta.outputs.has_dh == 'true'
+        continue-on-error: true
         uses: peter-evans/dockerhub-description@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: ${{ secrets.DOCKERHUB_USERNAME }}/cloudbookmark
-          short-description: Self-hosted single-user Chinese bookmark manager with archiving, highlights, backup/DR, 2FA, and Chrome/Edge extension
+          short-description: Self-hosted bookmark manager with archiving, highlights, backup/DR, 2FA, and browser extension
           readme-filepath: ./README.md
