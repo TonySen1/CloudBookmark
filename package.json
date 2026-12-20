@@ -1,0 +1,47 @@
+{
+  "name": "cloudbookmark",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "test:browser": "tsx tests/browser.ts",
+    "start": "tsx apps/api/start.ts",
+    "build": "tsc --noEmit && vite build apps/web && wxt zip apps/extension -b chrome",
+    "test": "tsx --test tests/api.test.ts",
+    "local": "tsx scripts/local.ts"
+  },
+  "dependencies": {
+    "@fastify/jwt": "^10.2.9",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
+    "@mozilla/readability": "^0.6.0",
+    "@node-rs/argon2": "^2.2.2",
+    "fastify": "^5.12.10",
+    "htmlparser2": "^12.0.0",
+    "ipaddr.js": "^2.5.0",
+    "kysely": "^0.29.10",
+    "linkedom": "^0.18.15",
+    "lucide-react": "^1.94.0",
+    "pdfjs-dist": "^6.5.438",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "embedded-postgres": "17.12.0-beta.19",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "wxt": "^0.21.5"
+  }
+}

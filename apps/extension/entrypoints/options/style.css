@@ -1,0 +1,119 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #eeeef0;
+  background: #1d1e20;
+  font:
+    14px/1.5 "Segoe UI",
+    "Microsoft YaHei",
+    sans-serif;
+  color-scheme: dark;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+.opt {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 20px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.opt h1 {
+  margin: 0;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #dfc790;
+}
+.opt h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.card {
+  background: #25262a;
+  border: 1px solid #35373d;
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+input[type="url"] {
+  flex: 1;
+  min-width: 240px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid #3d4047;
+  background: #18191b;
+}
+button {
+  border: 1px solid #3d4047;
+  background: #2e3036;
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+button:hover {
+  background: #3a3d45;
+}
+button.gold {
+  background: #dfc790;
+  color: #1b1c1e;
+  border-color: #dfc790;
+  font-weight: 600;
+}
+button.danger {
+  color: #f29b9b;
+}
+.list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #1e2024;
+  border-radius: 6px;
+}
+.muted {
+  color: #a0a2aa;
+  font-size: 12px;
+  margin: 0;
+}
+.msg {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #2f2c22;
+  border: 1px solid #5d5133;
+  color: #f0dfb5;
+  font-size: 13px;
+}
+kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 12px;
+  background: #18191b;
+  border: 1px solid #41444c;
+  border-radius: 4px;
+}
+.badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: #34373e;
+}
+.badge.pending { color: #86b8f8; }
+.badge.paused_auth { color: #f6d76b; }
+.badge.conflict { color: #f29b9b; }

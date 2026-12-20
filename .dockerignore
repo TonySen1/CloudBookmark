@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.wxt
+**/.output
+.env
+.git
+.cache
+data
+backups
+.backups
+HANDOFF*.md
+*.cmd

@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  esbuild: true
+  sharp: true
+  spawn-sync: false
+  '@embedded-postgres/windows-x64': true
+  '@embedded-postgres/linux-x64': false

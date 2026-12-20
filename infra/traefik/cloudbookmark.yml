@@ -1,0 +1,24 @@
+# CloudBookmark · Traefik 动态配置模板（file provider）
+# 将 bookmarks.example.com 替换为实际域名。
+# 在 .env 设置 PUBLIC_HOST=bookmarks.example.com。
+# Traefik 与 Compose 在同一网络时，把 servers 地址改为 http://app:3789；
+# Traefik 在宿主机上时保持 http://127.0.0.1:13789。
+# 若已配置 certResolver 请改成自己的名称；否则给 websecure 配置静态证书。
+# Traefik 默认转发原始 Host，无需额外重写。
+
+http:
+  routers:
+    cloudbookmark:
+      rule: "Host(`bookmarks.example.com`)"
+      entryPoints:
+        - websecure
+      service: cloudbookmark
+      tls:
+        certResolver: default
+
+  services:
+    cloudbookmark:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: "http://127.0.0.1:13789"

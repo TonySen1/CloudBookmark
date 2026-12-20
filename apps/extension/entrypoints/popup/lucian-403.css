@@ -1,0 +1,366 @@
+/* Lucian UX/UI Prompt #403 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#403 */
+.login.u403-ext {
+  width: 366px;
+  min-height: 392px;
+  padding: 28px 24px 24px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(62% 58% at 18% 32%, rgba(106, 87, 242, 0.24), transparent 72%),
+    radial-gradient(56% 52% at 84% 78%, rgba(17, 156, 114, 0.19), transparent 72%),
+    radial-gradient(44% 40% at 68% 12%, rgba(61, 139, 255, 0.08), transparent 70%),
+    #07080d;
+  --ux-surface: #13141c;
+  --ux-surface-2: #1a1b25;
+  --ux-ink: #f4f0e8;
+  --ux-ink-2: rgba(244, 240, 232, 0.68);
+  --ux-ink-3: rgba(244, 240, 232, 0.42);
+  --ux-line-2: rgba(255, 255, 255, 0.16);
+  --ux-accent: #b7a4ff;
+  --ux-accent-soft: rgba(183, 164, 255, 0.15);
+  --ux-danger: #ff7d8c;
+  --ux-mint: #7ee8c0;
+  --ux-btn-ink: #0b0c12;
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.login.u403-ext .u403-stage {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+.login.u403-ext h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ux-ink);
+}
+
+.ux.u403,
+.ux.u403 *,
+.ux.u403 *::before,
+.ux.u403 *::after {
+  box-sizing: border-box;
+}
+.ux.u403 {
+  width: 100%;
+  font-family: inherit;
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ux.u403,
+  .ux.u403 *,
+  .ux.u403 *::before,
+  .ux.u403 *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+.ux.u403 .u403-form {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  display: block;
+  background: none;
+  border: 0;
+}
+.ux.u403 .u403-f {
+  position: relative;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--ux-surface);
+  box-shadow: inset 0 0 0 1px var(--ux-line-2);
+  transition: box-shadow 0.2s;
+}
+.ux.u403 .u403-f + .u403-f {
+  margin-top: 10px;
+}
+.ux.u403 .u403-f:hover {
+  box-shadow: inset 0 0 0 1px var(--ux-ink-3);
+}
+.ux.u403 .u403-f.is-f {
+  box-shadow:
+    inset 0 0 0 1.5px var(--ux-accent),
+    0 0 0 4px var(--ux-accent-soft);
+}
+.ux.u403 .u403-f.is-err {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ux-danger) 55%, transparent);
+}
+.ux.u403 .u403-f::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ux-danger);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s var(--ux-ease);
+}
+.ux.u403 .u403-f.is-err::after {
+  transform: scaleX(1);
+}
+.ux.u403 .u403-f.is-shake {
+  animation: u403-shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+@keyframes u403-shake {
+  15% {
+    transform: translateX(-7px);
+  }
+  35% {
+    transform: translateX(6px);
+  }
+  55% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+.ux.u403 .u403-f label {
+  position: absolute;
+  left: 15px;
+  top: 17px;
+  margin: 0;
+  padding: 0;
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--ux-ink-3);
+  transform-origin: left top;
+  transition:
+    transform 0.4s var(--ux-spring),
+    color 0.2s;
+  pointer-events: none;
+}
+.ux.u403 .u403-f.is-up label {
+  transform: translateY(-10px) scale(0.76);
+  color: var(--ux-ink-2);
+}
+.ux.u403 .u403-f.is-f label {
+  color: var(--ux-accent);
+}
+.ux.u403 .u403-f.is-err label {
+  color: var(--ux-danger);
+}
+.ux.u403 .u403-in {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 21px 15px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  outline: none;
+  font-size: 13.5px;
+  color: var(--ux-ink);
+}
+.ux.u403 .u403-in:focus-visible {
+  outline: none;
+}
+.ux.u403 .u403-in[type="password"] {
+  letter-spacing: 0.14em;
+}
+.ux.u403 .u403-pw .u403-in {
+  padding-right: 48px;
+}
+.ux.u403 .u403-eye {
+  position: absolute;
+  right: 8px;
+  top: 9px;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ux-ink-3);
+  transition:
+    color 0.2s,
+    background 0.2s;
+}
+.ux.u403 .u403-eye:hover {
+  color: var(--ux-ink);
+  background: var(--ux-surface-2);
+}
+.ux.u403 .u403-eye:focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: -2px;
+}
+.ux.u403 .u403-eye svg {
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ux.u403 .u403-eye .lid {
+  transform-origin: 10px 10px;
+  transform: scaleY(0.1);
+  transition: transform 0.45s var(--ux-spring);
+}
+.ux.u403 .u403-eye .lash {
+  opacity: 1;
+  transition:
+    opacity 0.2s,
+    transform 0.4s var(--ux-spring);
+  transform-origin: 10px 10px;
+}
+.ux.u403 .u403-eye[aria-pressed="true"] .lid {
+  transform: none;
+}
+.ux.u403 .u403-eye[aria-pressed="true"] .lash {
+  opacity: 0;
+  transform: translateY(-3px);
+}
+.ux.u403 .u403-msg {
+  min-height: 24px;
+  margin: 0;
+  padding: 6px 4px 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ux-danger);
+  opacity: 0;
+  transform: translateY(-4px);
+  overflow-wrap: anywhere;
+  transition:
+    opacity 0.2s,
+    transform 0.35s var(--ux-spring);
+}
+.ux.u403 .u403-msg.is-on {
+  opacity: 1;
+  transform: none;
+}
+.ux.u403 .u403-go {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  margin: 6px auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ux-ink);
+  color: var(--ux-surface);
+  font-size: 14.5px;
+  font-weight: 600;
+  overflow: hidden;
+  transition:
+    width 0.55s var(--ux-spring),
+    border-radius 0.45s var(--ux-ease),
+    background 0.35s,
+    color 0.35s,
+    transform 0.4s var(--ux-spring);
+}
+.ux.u403 .u403-go:hover:not(:disabled) {
+  background: var(--ux-ink);
+  color: var(--ux-surface);
+  transform: translateY(-1px);
+}
+.ux.u403 .u403-go:active:not(:disabled) {
+  transform: scale(0.97, 0.94);
+  transition-duration: 0.55s, 0.45s, 0.35s, 0.35s, 0.1s;
+}
+.ux.u403 .u403-go:focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 3px;
+}
+.ux.u403 .u403-go > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity 0.2s,
+    transform 0.4s var(--ux-spring);
+}
+.ux.u403 .u403-go i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  opacity: 0;
+  transform: scale(0.5);
+  animation: u403-spin 0.7s linear infinite;
+}
+.ux.u403 .u403-go svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform: scale(0.5);
+}
+.ux.u403 .u403-go svg path {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  transition: stroke-dashoffset 0.4s var(--ux-ease) 0.1s;
+}
+@keyframes u403-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.ux.u403 .u403-go.is-busy,
+.ux.u403 .u403-go.is-ok {
+  width: 48px;
+  border-radius: 24px;
+  cursor: default;
+  opacity: 1;
+}
+.ux.u403 .u403-go.is-busy span,
+.ux.u403 .u403-go.is-ok span {
+  opacity: 0;
+  transform: scale(0.8);
+}
+.ux.u403 .u403-go.is-busy i {
+  opacity: 1;
+  transform: none;
+}
+.ux.u403 .u403-go.is-ok {
+  background: var(--ux-mint);
+  color: var(--ux-btn-ink);
+}
+.ux.u403 .u403-go.is-ok svg {
+  opacity: 1;
+  transform: none;
+}
+.ux.u403 .u403-go.is-ok svg path {
+  stroke-dashoffset: 0;
+}
+.ux.u403 .u403-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

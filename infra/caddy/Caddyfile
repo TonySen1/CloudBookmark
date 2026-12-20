@@ -1,0 +1,18 @@
+# CloudBookmark · Caddy 反向代理模板
+# 将 bookmarks.example.com 替换为实际域名；Caddy 会自动申请并续期 HTTPS 证书。
+# 在 .env 设置 PUBLIC_HOST=bookmarks.example.com。
+# Caddy 与 Compose 同网络时把反代目标改为 app:3789；宿主机上保持 127.0.0.1:13789。
+# Caddy 默认保留 Host、不限制请求体；应用自身的 32 MiB 上限仍会生效。
+
+bookmarks.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:13789 {
+		transport http {
+			read_timeout 120s
+			write_timeout 120s
+		}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+	}
+}

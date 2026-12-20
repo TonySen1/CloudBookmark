@@ -1,0 +1,71 @@
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cloudbookmark
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloudbookmark"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  app:
+    build: .
+    restart: unless-stopped
+    stop_grace_period: 90s
+    volumes:
+      - "${BACKUP_PATH:-./.backups}:/backups"
+    ports:
+      - "127.0.0.1:${PORT:-13789}:3789"
+    environment:
+      BACKUP_DIR: /backups/realtime
+      ARCHIVE_DOH: ${ARCHIVE_DOH:-}
+      ARCHIVE_ENABLED: ${ARCHIVE_ENABLED:-true}
+      BACKUP_DEBOUNCE_MS: ${BACKUP_DEBOUNCE_MS:-2000}
+      KEEP_RECENT: ${KEEP_RECENT:-20}
+      KEEP_HOURLY: ${KEEP_HOURLY:-48}
+      KEEP_DAILY: ${KEEP_DAILY:-30}
+      WORKER_ENABLED: "false"
+      PUBLIC_HOST: ${PUBLIC_HOST:-}
+      DATABASE_URL: postgresql://cloudbookmark:${DB_PASSWORD}@db:5432/cloudbookmark
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+  worker:
+    build: .
+    restart: unless-stopped
+    command: ["node", "--import", "tsx", "apps/worker/start.ts"]
+    stop_grace_period: 90s
+    volumes:
+      - "${BACKUP_PATH:-./.backups}:/backups"
+    environment:
+      WORKER_HEARTBEAT_FILE: /tmp/cloudbookmark-worker.heartbeat
+      BACKUP_DIR: /backups/realtime
+      ARCHIVE_DOH: ${ARCHIVE_DOH:-}
+      ARCHIVE_ENABLED: ${ARCHIVE_ENABLED:-true}
+      BACKUP_DEBOUNCE_MS: ${BACKUP_DEBOUNCE_MS:-2000}
+      KEEP_RECENT: ${KEEP_RECENT:-20}
+      KEEP_HOURLY: ${KEEP_HOURLY:-48}
+      KEEP_DAILY: ${KEEP_DAILY:-30}
+      DATABASE_URL: postgresql://cloudbookmark:${DB_PASSWORD}@db:5432/cloudbookmark
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "const fs=require('fs');try{const f=process.env.WORKER_HEARTBEAT_FILE||'/tmp/cloudbookmark-worker.heartbeat';const age=Date.now()-fs.statSync(f).mtimeMs;process.exit(age<30000?0:1)}catch{process.exit(1)}",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  pgdata:

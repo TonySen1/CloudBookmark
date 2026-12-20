@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.output/
+.wxt/
+.env
+.cache/
+*.log
+data/
+backups/
+.backups/
+HANDOFF*.md
