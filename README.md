@@ -1,5 +1,7 @@
 # CloudBookmark
 
+中文 | [English](README.en.md)
+
 自托管的单用户中文书签库（**v0.6.0**），支持全文归档、网页划线批注、实时备份与灾备恢复、TOTP 两步验证，以及 Chrome / Edge 扩展。
 
 架构设计见 [ARCHITECTURE.md](ARCHITECTURE.md) · NAS 部署见 [docs/nas-deploy.md](docs/nas-deploy.md) · 反代模板见 [infra/README.md](infra/README.md)
