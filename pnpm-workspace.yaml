@@ -7,3 +7,4 @@ allowBuilds:
   spawn-sync: false
   '@embedded-postgres/windows-x64': true
   '@embedded-postgres/linux-x64': false
+  '@embedded-postgres/linux-arm64': false
