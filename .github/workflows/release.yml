@@ -58,6 +58,9 @@ jobs:
             if [[ "$REF_NAME" == v* ]]; then
               TAGS="${TAGS},${DOCKERHUB_USER}/cloudbookmark:${VER}"
             fi
+            echo "has_dh=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_dh=false" >> "$GITHUB_OUTPUT"
           fi
           echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
 
@@ -70,3 +73,13 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Update Docker Hub overview from README
+        if: steps.meta.outputs.has_dh == 'true'
+        uses: peter-evans/dockerhub-description@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ secrets.DOCKERHUB_USERNAME }}/cloudbookmark
+          short-description: Self-hosted single-user Chinese bookmark manager with archiving, highlights, backup/DR, 2FA, and Chrome/Edge extension
+          readme-filepath: ./README.md

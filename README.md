@@ -13,13 +13,18 @@
 - **安全与备份**：单管理员初始化（Argon2id + JWT）、TOTP 两步验证、双栏设置中心（账户 / 导入 / 备份 / 2FA）、独立 Worker 实时双格式快照与空库灾备恢复。
 - **浏览器扩展（MV3）**：快速保存、窗口批量收藏、侧栏批注、地址栏 `cb` 搜索、IndexedDB 离线队列、已收藏小绿点、独立标签页与弹窗内嵌设置。
 
-## 快速部署（Docker / GHCR）
+## 快速部署（Docker / GHCR & Docker Hub）
 
 预构建镜像同时支持 `linux/amd64` 与 `linux/arm64`：
 
 ```text
+# GHCR（推荐）
 ghcr.io/tonysen1/cloudbookmark:0.6.0
 ghcr.io/tonysen1/cloudbookmark:latest
+
+# Docker Hub
+notfazess/cloudbookmark:0.6.0
+notfazess/cloudbookmark:latest
 ```
 
 1. 从 [GitHub Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.0) 下载 `docker-compose.release.yml` 和 `.env.example`。
