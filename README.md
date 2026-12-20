@@ -99,3 +99,13 @@ Get-Content tests/recovery.mjs -Raw | docker compose run --rm --no-deps -T app n
 ## 组件归属
 
 - `#403 Email sign-in form`：Web（`apps/web/LoginForm403.tsx`）与扩展（`apps/extension/entrypoints/popup/Login403.tsx`）登录表单，MIT License (c) 2026 Seokwoooo，https://lucianlabs.dev/uxui-prompt/#403
+
+## 开源协议
+
+本项目采用 **[GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)** 强传染性开源协议发布：
+
+- 任何使用、修改或分发本项目源码及衍生作品的行为，均须以相同的 **AGPL-3.0** 协议公开源码并保留原始版权声明与许可文本。
+- **网络服务条款**：如将修改后的版本部署为对外提供网络访问的服务（SaaS / 自托管公开站点等），同样须向用户提供对应的完整修改后源代码。
+- 第三方组件 `#403 Email sign-in form` 保留其原有的 MIT License 声明（见上文组件归属）。
+
+完整协议全文见 [LICENSE](LICENSE)。
