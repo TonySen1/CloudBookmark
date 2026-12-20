@@ -151,7 +151,10 @@ function Popup() {
     ) => {
       if (area !== "local") return;
       if (changes.base?.newValue) setBase(String(changes.base.newValue));
-      if ("auth" in changes && !changes.auth.newValue) login(null);
+      if ("auth" in changes) {
+        const next = (changes.auth.newValue as Tokens | null) || null;
+        login((cur) => (next ? (cur ? next : cur) : null));
+      }
     };
     chrome.storage.onChanged.addListener(onChanged);
     return () => chrome.storage.onChanged.removeListener(onChanged);
@@ -489,7 +492,7 @@ function Popup() {
               setHighlightSaved(d.highlightSaved !== false);
               if (d.base) setBase(d.base);
             });
-          void load();
+          void run(() => load());
         }}
       />
     );

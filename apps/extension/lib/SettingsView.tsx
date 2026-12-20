@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   Puzzle,
@@ -61,10 +61,14 @@ export function SettingsView({
   // Backup state
   const [backup, setBackup] = useState<any>();
 
-  const api = client(base.replace(/\/$/, ""), auth, (t) => {
-    setAuth(t);
-    void chrome.storage.local.set({ auth: t });
-  });
+  const api = useMemo(
+    () =>
+      client(base.replace(/\/$/, ""), auth, (t) => {
+        setAuth(t);
+        void chrome.storage.local.set({ auth: t });
+      }),
+    [base, auth],
+  );
 
   async function loadLocal() {
     const data = (await chrome.storage.local.get([
