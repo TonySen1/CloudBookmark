@@ -182,8 +182,14 @@ function SiteIcon({ link }: { link: Link }) {
   const { hostname, origin } = new URL(link.url);
   const [attempt, next] = useState(0);
   const candidates = [
-    ...new Set([link.icon, origin + "/favicon.ico"].filter(Boolean)),
-  ] as string[];
+    ...new Set(
+      [link.icon, origin + "/favicon.ico"].filter(
+        (url): url is string =>
+          !!url && (/^(https:\/\/|data:image\/)/i.test(url) ||
+            url.startsWith(location.origin + "/")),
+      ),
+    ),
+  ];
   const src = candidates[attempt];
   const hue = [...hostname].reduce((sum, x) => sum + x.charCodeAt(0), 0) % 360;
   return (

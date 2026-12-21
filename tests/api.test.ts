@@ -36,6 +36,22 @@ test("M1 PostgreSQL integration", async (t) => {
     return name === "export" ? res.body : res.json();
   }
   const creds = { username: "测试", password: crypto.randomUUID() };
+  await t.test("browser protections cover success and authentication errors", async () => {
+    for (const [url, status] of [["/health/live", 200], ["/api/library", 401]] as const) {
+      const response = await app.inject({ url });
+      assert.equal(response.statusCode, status);
+      const headers = response.headers;
+      assert.equal(headers["referrer-policy"], "no-referrer");
+      assert.equal(headers["permissions-policy"], "camera=(), microphone=(), geolocation=()");
+      assert.equal(headers["cache-control"], "no-store");
+      const policy = String(headers["content-security-policy"]).split("; ");
+      for (const directive of [
+        "default-src 'none'", "script-src 'self'", "connect-src 'self'",
+        "object-src 'none'", "frame-ancestors 'none'", "base-uri 'none'",
+        "form-action 'self'", "frame-src blob:", "media-src blob:",
+      ]) assert.ok(policy.includes(directive), directive);
+    }
+  });
   await t.test("private library and single owner", async () => {
     const live = await app.inject({ url: "/health/live" });
     assert.equal(live.statusCode, 200);

@@ -13,6 +13,17 @@ services:
       timeout: 4s
       retries: 12
   app:
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     image: ghcr.io/tonysen1/cloudbookmark:0.6.0
     restart: unless-stopped
     stop_grace_period: 90s
@@ -36,6 +47,17 @@ services:
       db:
         condition: service_healthy
   worker:
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     image: ghcr.io/tonysen1/cloudbookmark:0.6.0
     restart: unless-stopped
     command: ["node", "--import", "tsx", "apps/worker/start.ts"]

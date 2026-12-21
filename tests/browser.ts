@@ -27,7 +27,18 @@ try {
       const sample = await page.screenshot({
         clip: { x: 0, y: 0, width: 24, height: 24 },
       });
-      await page.goto(base);
+      const violations: string[] = [];
+      await page.exposeFunction("recordPolicyViolation", (directive: string) => {
+        violations.push(directive);
+      });
+      await page.addInitScript(() => {
+        document.addEventListener("securitypolicyviolation", (event) => {
+          (window as any).recordPolicyViolation(event.effectiveDirective);
+        });
+      });
+      const home = await page.goto(base);
+      assert.ok(home?.headers()["content-security-policy"]?.includes("script-src 'self'"));
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
       await page.getByLabel("切换明暗主题").click();
       assert.equal(
         await page.evaluate(() => document.documentElement.dataset.theme),
@@ -153,6 +164,13 @@ try {
       await page.locator(".tiles .entry").first().waitFor();
       await page.getByTitle("归档与附件").first().click();
       await dialog.getByText("等待处理").waitFor();
+      await dialog.locator('input[type="file"]').setInputFiles({
+        name: "preview.png",
+        mimeType: "image/png",
+        buffer: sample,
+      });
+      await dialog.getByText("预览附件", { exact: true }).click();
+      await dialog.locator('img[src^="blob:"]').evaluate((img: HTMLImageElement) => img.decode());
       await dialog.getByTitle("关闭").click();
       await page.getByText("备份与恢复").click();
       await dialog.getByText("立即备份").click();
@@ -604,6 +622,7 @@ try {
       assert.ok(
         await page.evaluate(() => document.documentElement.scrollWidth <= 390),
       );
+      assert.deepEqual(violations, []);
       console.log(channel, "Web OK");
     } finally {
       await browser.close();

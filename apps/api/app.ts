@@ -147,6 +147,25 @@ export async function createApp(connectionString: string, secret: string) {
     res
       .header("X-Content-Type-Options", "nosniff")
       .header("X-Frame-Options", "DENY")
+      .header("Referrer-Policy", "no-referrer")
+      .header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+      .header(
+        "Content-Security-Policy",
+        [
+          "default-src 'none'",
+          "script-src 'self'",
+          "style-src 'self' 'unsafe-inline'",
+          "connect-src 'self'",
+          "font-src 'self'",
+          "img-src 'self' https: data: blob:",
+          "media-src blob:",
+          "frame-src blob:",
+          "object-src 'none'",
+          "frame-ancestors 'none'",
+          "base-uri 'none'",
+          "form-action 'self'",
+        ].join("; "),
+      )
       .header("Cache-Control", "no-store");
     if (!req.routeOptions.url?.startsWith("/api/")) return;
     if (
