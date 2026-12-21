@@ -29,8 +29,8 @@ notfazess/cloudbookmark:0.6.0
 notfazess/cloudbookmark:latest
 ```
 
-1. 从 [GitHub Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.0) 下载 `docker-compose.release.yml` 和 `.env.example`。
-2. 将 `.env.example` 重命名为 `.env`，分别用两次 `openssl rand -hex 32` 填写 `DB_PASSWORD` 和 `JWT_SECRET`；若经反向代理域名访问，填写 `PUBLIC_HOST`。
+1. 从 [GitHub Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.0) 下载 `docker-compose.release.yml` 和 `default.env.example`。
+2. 将 `default.env.example` 重命名为 `.env`，分别用两次 `openssl rand -hex 32` 填写 `DB_PASSWORD` 和 `JWT_SECRET`；若经反向代理域名访问，填写 `PUBLIC_HOST`。
 3. 启动服务：
 
 ```sh
