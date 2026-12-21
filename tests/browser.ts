@@ -701,7 +701,7 @@ try {
       await optionsPage.getByLabel("服务器地址").fill(base);
       await optionsPage.getByRole("button", { name: "检测连接" }).click();
       await optionsPage.getByText(/连接成功/).waitFor();
-      await optionsPage.getByText("扩展版本：0.6.0").waitFor();
+      await optionsPage.getByText("扩展版本：0.6.1").waitFor();
       const savedBase = await optionsPage.evaluate(async () => {
         const d = (await chrome.storage.local.get("base")) as { base?: string };
         return d.base;

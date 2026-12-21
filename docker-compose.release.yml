@@ -24,7 +24,7 @@ services:
       options:
         max-size: 10m
         max-file: "3"
-    image: ghcr.io/tonysen1/cloudbookmark:0.6.0
+    image: ghcr.io/tonysen1/cloudbookmark:0.6.1
     restart: unless-stopped
     stop_grace_period: 90s
     volumes:
@@ -58,7 +58,7 @@ services:
       options:
         max-size: 10m
         max-file: "3"
-    image: ghcr.io/tonysen1/cloudbookmark:0.6.0
+    image: ghcr.io/tonysen1/cloudbookmark:0.6.1
     restart: unless-stopped
     command: ["node", "--import", "tsx", "apps/worker/start.ts"]
     stop_grace_period: 90s
