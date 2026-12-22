@@ -4,7 +4,7 @@
 
 中文 | [English](README.en.md)
 
-自托管的单用户中文书签库（**v0.6.2**），支持全文归档、网页划线批注、实时备份与灾备恢复、TOTP 两步验证，以及 Chrome / Edge 扩展。
+自托管的单用户中文书签库（**v0.6.3**），支持全文归档、网页划线批注、实时备份与灾备恢复、TOTP 两步验证，以及 Chrome / Edge 扩展。
 
 架构设计见 [ARCHITECTURE.md](ARCHITECTURE.md) · NAS 部署见 [docs/nas-deploy.md](docs/nas-deploy.md) · 反代模板见 [infra/README.md](infra/README.md)
 
@@ -46,15 +46,15 @@
 
 ```text
 # GHCR（推荐）
-ghcr.io/tonysen1/cloudbookmark:0.6.2
+ghcr.io/tonysen1/cloudbookmark:0.6.3
 ghcr.io/tonysen1/cloudbookmark:latest
 
 # Docker Hub
-notfazess/cloudbookmark:0.6.2
+notfazess/cloudbookmark:0.6.3
 notfazess/cloudbookmark:latest
 ```
 
-1. 从 [GitHub Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.2) 下载 `docker-compose.release.yml` 和 `default.env.example`。
+1. 从 [GitHub Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.3) 下载 `docker-compose.release.yml` 和 `default.env.example`。
 2. 将 `default.env.example` 重命名为 `.env`，分别用两次 `openssl rand -hex 32` 填写 `DB_PASSWORD` 和 `JWT_SECRET`；若经反向代理域名访问，填写 `PUBLIC_HOST`。
 3. 启动服务：
 
@@ -78,7 +78,7 @@ docker compose up -d --build --wait
 
 ## 安装浏览器扩展（Chrome / Edge）
 
-1. 从 [Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.2) 下载并解压 `cloudbookmark-0.6.2-chrome.zip`（或源码构建后使用 `apps/extension/.output/chrome-mv3`）。
+1. 从 [Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.3) 下载并解压 `cloudbookmark-0.6.3-chrome.zip`（或源码构建后使用 `apps/extension/.output/chrome-mv3`）。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，开启「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择解压目录。
 

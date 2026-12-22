@@ -20,7 +20,7 @@ import { canonicalUrl } from "../../packages/domain/url.ts";
 import { duplicateGroups } from "./maintenance.ts";
 import { migrate } from "./schema.ts";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "./totp.ts";
-const APP_VERSION = "0.6.2";
+const APP_VERSION = "0.6.3";
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 function fail(message: string, statusCode = 400, code?: string): never {
   throw Object.assign(new Error(message), { statusCode, ...(code ? { code } : {}) });

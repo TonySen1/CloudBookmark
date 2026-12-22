@@ -758,7 +758,7 @@ test("M1 PostgreSQL integration", async (t) => {
     const { totpCode } = await import("../apps/api/totp.ts");
     const status = await call("status");
     assert.equal(status.initialized, true);
-    assert.equal(status.version, "0.6.2");
+    assert.equal(status.version, "0.6.3");
 
     const a = await call("bookmarks", { url: "https://order.example/1", title: "排序一" });
     const b = await call("bookmarks", { url: "https://order.example/2", title: "排序二" });

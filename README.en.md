@@ -4,7 +4,7 @@
 
 [中文](README.md) | English
 
-A self-hosted, single-user bookmark manager (**v0.6.2**) with full-text archiving, web page highlights and annotations, real-time backup & disaster recovery, TOTP 2FA, and a Chrome / Edge MV3 extension.
+A self-hosted, single-user bookmark manager (**v0.6.3**) with full-text archiving, web page highlights and annotations, real-time backup & disaster recovery, TOTP 2FA, and a Chrome / Edge MV3 extension.
 
 Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · NAS Deployment: [docs/nas-deploy.md](docs/nas-deploy.md) · Reverse Proxy Templates: [infra/README.md](infra/README.md)
 
@@ -46,15 +46,15 @@ Prebuilt multi-arch images support `linux/amd64` and `linux/arm64`:
 
 ```text
 # GHCR (recommended)
-ghcr.io/tonysen1/cloudbookmark:0.6.2
+ghcr.io/tonysen1/cloudbookmark:0.6.3
 ghcr.io/tonysen1/cloudbookmark:latest
 
 # Docker Hub
-notfazess/cloudbookmark:0.6.2
+notfazess/cloudbookmark:0.6.3
 notfazess/cloudbookmark:latest
 ```
 
-1. Download `docker-compose.release.yml` and `default.env.example` from [GitHub Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.2).
+1. Download `docker-compose.release.yml` and `default.env.example` from [GitHub Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.3).
 2. Rename `default.env.example` to `.env`, generate two independent values with `openssl rand -hex 32` for `DB_PASSWORD` and `JWT_SECRET`, and set `PUBLIC_HOST` if deploying behind a reverse proxy domain.
 3. Start the stack:
 
@@ -78,7 +78,7 @@ docker compose up -d --build --wait
 
 ## Browser Extension (Chrome / Edge)
 
-1. Download and unzip `cloudbookmark-0.6.2-chrome.zip` from [Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.2) (or build from source to `apps/extension/.output/chrome-mv3`).
+1. Download and unzip `cloudbookmark-0.6.3-chrome.zip` from [Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.3) (or build from source to `apps/extension/.output/chrome-mv3`).
 2. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder.
 
