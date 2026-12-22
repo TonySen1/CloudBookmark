@@ -1,6 +1,12 @@
+<div align="center">
+
 # CloudBookmark
 
 [中文](README.md) | English
+
+A self-hosted, single-user bookmark manager (**v0.6.2**) with full-text archiving, web page highlights and annotations, real-time backup & disaster recovery, TOTP 2FA, and a Chrome / Edge MV3 extension.
+
+Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · NAS Deployment: [docs/nas-deploy.md](docs/nas-deploy.md) · Reverse Proxy Templates: [infra/README.md](infra/README.md)
 
 <p align="center">
   <a href="https://github.com/TonySen1/CloudBookmark/stargazers"><img src="https://img.shields.io/github/stars/TonySen1/CloudBookmark?style=flat&cacheSeconds=1800&label=Stars&color=cfffcf&labelColor=15181e" alt="Stars"></a>
@@ -11,9 +17,7 @@
   <a href="https://hub.docker.com/r/notfazess/cloudbookmark"><img src="https://img.shields.io/docker/pulls/notfazess/cloudbookmark?style=flat&cacheSeconds=1800&label=Docker%20Pulls&color=cfffcf&labelColor=15181e" alt="Docker Pulls"></a>
 </p>
 
-A self-hosted, single-user bookmark manager (**v0.6.2**) with full-text archiving, web page highlights and annotations, real-time backup & disaster recovery, TOTP 2FA, and a Chrome / Edge MV3 extension.
-
-Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · NAS Deployment: [docs/nas-deploy.md](docs/nas-deploy.md) · Reverse Proxy Templates: [infra/README.md](infra/README.md)
+</div>
 
 ## Features
 

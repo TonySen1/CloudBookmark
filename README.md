@@ -1,6 +1,12 @@
+<div align="center">
+
 # CloudBookmark
 
 中文 | [English](README.en.md)
+
+自托管的单用户中文书签库（**v0.6.2**），支持全文归档、网页划线批注、实时备份与灾备恢复、TOTP 两步验证，以及 Chrome / Edge 扩展。
+
+架构设计见 [ARCHITECTURE.md](ARCHITECTURE.md) · NAS 部署见 [docs/nas-deploy.md](docs/nas-deploy.md) · 反代模板见 [infra/README.md](infra/README.md)
 
 <p align="center">
   <a href="https://github.com/TonySen1/CloudBookmark/stargazers"><img src="https://img.shields.io/github/stars/TonySen1/CloudBookmark?style=flat&cacheSeconds=1800&label=Stars&color=cfffcf&labelColor=15181e" alt="Stars"></a>
@@ -11,9 +17,7 @@
   <a href="https://hub.docker.com/r/notfazess/cloudbookmark"><img src="https://img.shields.io/docker/pulls/notfazess/cloudbookmark?style=flat&cacheSeconds=1800&label=Docker%20Pulls&color=cfffcf&labelColor=15181e" alt="Docker Pulls"></a>
 </p>
 
-自托管的单用户中文书签库（**v0.6.2**），支持全文归档、网页划线批注、实时备份与灾备恢复、TOTP 两步验证，以及 Chrome / Edge 扩展。
-
-架构设计见 [ARCHITECTURE.md](ARCHITECTURE.md) · NAS 部署见 [docs/nas-deploy.md](docs/nas-deploy.md) · 反代模板见 [infra/README.md](infra/README.md)
+</div>
 
 ## 核心功能
 
