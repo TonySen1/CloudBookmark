@@ -51,6 +51,7 @@ import { client, type Tokens } from "../../packages/domain/client";
 import type { Link, Folder as Group } from "../../packages/domain/html";
 import { applyTheme, useTheme } from "./theme";
 import "./style.css";
+import { useListMotion } from "../../packages/motion";
 type Layout = "list" | "grid" | "masonry";
 const layouts = [
   ["list", List, "列表视图", "列表"],
@@ -373,6 +374,7 @@ function App() {
     shown.sort((a, b) =>
       new URL(a.url).hostname.localeCompare(new URL(b.url).hostname),
     );
+  const listRef = useListMotion(shown, layoutClass + covers, view + ":" + tag + ":" + stage);
   const trashCount = links.filter((b) => b.trashed).length;
   const archivePending = active.filter(
     (b) => b.archive === "queued" || b.archive === "failed",
@@ -788,7 +790,7 @@ function App() {
         )}
         <article>
           <div className="bar">
-            <h1 className="truncate">{title}</h1>
+            <h1 key={title} className="truncate">{title}</h1>
             {group && (
               <button
                 title="编辑合集"
@@ -1071,7 +1073,7 @@ function App() {
           )}
           {!maintenance && ops.toolbar}
           {!edit && info}
-          <div className={layoutClass}>
+          <div ref={listRef} className={layoutClass}>
             {shown.map((b) => {
               const domain = new URL(b.url).hostname,
                 folder = folders.find((f) => f.id === b.collection);

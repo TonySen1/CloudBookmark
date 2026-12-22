@@ -1,6 +1,6 @@
 import { WindowTabs, type TabItem } from "./WindowTabs";
 import { PanelsTopLeft } from "lucide-react";
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Library,
@@ -39,6 +39,7 @@ import {
   resumeAuthOps,
 } from "../../lib/queue";
 import "./style.css";
+import { useListMotion } from "../../../../packages/motion";
 import { BrandMark } from "../../lib/BrandMark";
 import { Login403 } from "./Login403";
 import { SettingsView } from "../../lib/SettingsView";
@@ -118,6 +119,28 @@ function Popup() {
     if (!found.size) throw Error("当前窗口没有可收藏的网页");
     preview({ items: [...found.values()], ignored: all.length - found.size });
   }
+  // Commit the new grid once. Keep the action buttons inside the popup by
+  // anchoring the pane at the right edge, even on a mid-animation reversal.
+  const pane = useRef<HTMLElement>(null);
+  const startWidth = useRef<number | undefined>(undefined);
+  function toggleRail() {
+    startWidth.current = pane.current?.getBoundingClientRect().width;
+    setRail(!rail);
+  }
+  useLayoutEffect(() => {
+    const el = pane.current;
+    const width = startWidth.current;
+    startWidth.current = undefined;
+    if (!el || !width || matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    const end = el.getBoundingClientRect().width;
+    if (!end || width === end) return;
+    const slide = el.animate(
+      [{ transform: "scaleX(" + width / end + ")" }, { transform: "none" }],
+      { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" },
+    );
+    return () => slide.cancel();
+  }, [rail]);
   const input = useRef<HTMLInputElement>(null);
   const pendingAuth = useRef<Tokens | null>(null);
   const { folders, links } = lib;
@@ -320,6 +343,7 @@ function Popup() {
     rows.sort((a, b) =>
       new URL(a.url).hostname.localeCompare(new URL(b.url).hostname),
     );
+  const listRef = useListMotion(rows, String(dense), view + ":" + activeTag);
   const currentSaved = useMemo(() => {
     if (!highlightSaved || !activeUrl || !/^https?:/.test(activeUrl))
       return false;
@@ -632,7 +656,7 @@ function Popup() {
             <button
               title="折叠侧边栏"
               aria-label="折叠侧边栏"
-              onClick={() => setRail(true)}
+              onClick={toggleRail}
             >
               <PanelLeftClose />
             </button>
@@ -644,7 +668,7 @@ function Popup() {
               className="nav"
               title="展开侧边栏"
               aria-label="展开侧边栏"
-              onClick={() => setRail(false)}
+              onClick={toggleRail}
             >
               <PanelLeftOpen />
             </button>
@@ -797,7 +821,7 @@ function Popup() {
           )}
         </footer>
       </aside>
-      <main>
+      <main ref={pane}>
         <header>
           <div className="search">
             <Search />
@@ -954,7 +978,7 @@ function Popup() {
           </button>
         </div>
         {!draft && !tabs && message()}
-        <div className={"results " + (dense ? "dense" : "")}>
+        <div ref={listRef} className={"results " + (dense ? "dense" : "")}>
           {rows.map((b) => {
             const isOver = dropTarget?.kind === "link" && dropTarget.id === b.id;
             return (

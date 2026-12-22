@@ -1052,13 +1052,21 @@ dialog.tool {
 .starred {
   color: var(--star);
 }
-.cover {
+/* Lazy image decode must not resize or rebalance the columns. */
+.cover-slot {
+  contain: strict;
   height: 136px;
-  object-fit: cover;
   width: 100%;
   margin-bottom: 14px;
   border-radius: 8px;
   background: var(--cover-bg);
+}
+.cover-slot .cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .summary {
   overflow-wrap: anywhere;
@@ -1207,10 +1215,10 @@ nav button > * {
   width: 44px;
   margin-bottom: 12px;
 }
-.masonry .cover {
+.masonry .cover-slot {
+  aspect-ratio: 16 / 9;
   height: auto;
   max-height: 420px;
-  object-fit: cover;
   margin-bottom: 12px;
 }
 .masonry .actions {

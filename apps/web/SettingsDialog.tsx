@@ -123,7 +123,7 @@ export function SettingsDialog({
           ))}
           <div className="settings-ver">CloudBookmark v{version}</div>
         </div>
-        <div className="settings-pane">
+        <div key={tab} className="settings-pane">
           <div className="settings-head">
             <h2>
               {

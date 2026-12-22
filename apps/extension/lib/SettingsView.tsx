@@ -240,7 +240,7 @@ export function SettingsView({
         </div>
       </div>
 
-      <div className="cb-s-main">
+      <div key={tab} className="cb-s-main">
         <h2>
           {
             {

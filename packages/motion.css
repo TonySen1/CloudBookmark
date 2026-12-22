@@ -1,0 +1,335 @@
+@keyframes cb-rise {
+  from {
+    opacity: 0;
+    translate: 0 13px;
+  }
+}
+@keyframes cb-slide {
+  from {
+    opacity: 0;
+    translate: -16px 0;
+  }
+}
+@keyframes cb-pop {
+  from {
+    opacity: 0;
+    scale: 0.87;
+    translate: 0 -6px;
+  }
+  70% {
+    scale: 1.018;
+  }
+}
+@keyframes cb-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cb-star {
+  0% {
+    scale: 0.55;
+    rotate: -36deg;
+  }
+  47% {
+    scale: 1.55;
+    rotate: 15deg;
+  }
+  74% {
+    scale: 0.9;
+    rotate: -7deg;
+  }
+}
+@keyframes cb-ring {
+  from {
+    scale: 0.35;
+    opacity: 0.95;
+  }
+  to {
+    scale: 1.65;
+    opacity: 0;
+  }
+}
+@keyframes cb-drawer {
+  from {
+    translate: -100% 0;
+  }
+}
+@keyframes cb-check {
+  from {
+    stroke-dashoffset: 30;
+  }
+}
+@keyframes cb-turn {
+  from {
+    rotate: -100deg;
+    scale: 0.45;
+    opacity: 0;
+  }
+}
+@keyframes cb-dialog {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+    scale: 0.94;
+  }
+  68% {
+    scale: 1.006;
+  }
+}
+.cb-ink {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.cb-ink span {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border-radius: 50%;
+  background: currentColor;
+  filter: opacity(0.22);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --cb-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --cb-spring: cubic-bezier(0.2, 1.55, 0.42, 1);
+  }
+  :where(
+    aside,
+    header,
+    article,
+    .shell main,
+    dialog,
+    .search,
+    .bar,
+    .settings-pane,
+    .settings-nav
+  ) {
+    transition:
+      background-color 0.32s,
+      color 0.24s,
+      border-color 0.24s;
+  }
+  :is(.shell, .app, .cb-settings, .sp, .login) button,
+  .sp-btn,
+  .cb-s-btn,
+  .tag-pill,
+  .tag,
+  .theme-card {
+    transition:
+      background-color 0.18s,
+      color 0.18s,
+      box-shadow 0.24s,
+      opacity 0.16s,
+      scale 0.24s var(--cb-spring),
+      translate 0.24s var(--cb-ease);
+  }
+  button:is(.primary, .gold, .sp-btn, .cb-s-btn) {
+    position: relative;
+  }
+  button:is(.primary, .gold):enabled:hover {
+    translate: 0 -2px;
+    box-shadow: 0 5px 13px
+      color-mix(in srgb, var(--accent, #23aa99) 28%, transparent);
+  }
+  button:enabled:active {
+    scale: 0.955;
+    transition-duration: 75ms;
+  }
+  :is(.actions, .row-actions, .toolbar-actions, .footer-icons, .sp-actions)
+    button:enabled:active {
+    scale: 0.83;
+  }
+  button > svg,
+  .letter,
+  .row img,
+  .brand svg,
+  .brand img,
+  .sp-card,
+  .choice {
+    transition:
+      scale 0.32s var(--cb-spring),
+      rotate 0.32s var(--cb-spring),
+      translate 0.26s var(--cb-ease),
+      background-color 0.2s;
+  }
+  @media (hover: hover) {
+    :is(.actions, .row-actions, .toolbar-actions, .footer-icons, .sp-actions)
+      button:is(:has(+ button:hover), button:hover + button)
+      > svg {
+      scale: 1.12;
+      translate: 0 -1px;
+    }
+    :is(.actions, .row-actions, .toolbar-actions, .footer-icons, .sp-actions)
+      button:enabled:hover
+      > svg {
+      scale: 1.3;
+      translate: 0 -2px;
+    }
+    :is(aside, .settings-nav, .cb-s-nav) button:hover > svg {
+      scale: 1.18;
+      rotate: -6deg;
+    }
+    .entry:hover .letter,
+    .row:hover img,
+    .brand:hover :is(svg, img) {
+      scale: 1.1;
+      rotate: -5deg;
+    }
+    .tag:hover,
+    .tag-pill:hover,
+    .theme-card:hover {
+      translate: 0 -2px;
+    }
+    .choice:hover,
+    .sp-card:hover {
+      translate: 3px 0;
+    }
+    :is(.tiles, .masonry) .entry:hover:not([draggable="true"]:active) {
+      translate: 0 -4px;
+      box-shadow: 0 9px 22px #0a36451a;
+    }
+  }
+  .entry,
+  .row,
+  .folder-row,
+  .folder {
+    transition:
+      background-color 0.18s,
+      box-shadow 0.26s,
+      translate 0.3s var(--cb-ease),
+      opacity 0.18s;
+  }
+  .search,
+  input,
+  textarea,
+  select {
+    transition:
+      box-shadow 0.24s,
+      border-color 0.2s,
+      background-color 0.2s;
+  }
+  .search:focus-within {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 15%, transparent);
+  }
+  .search:focus-within > svg,
+  .login-theme-btn svg {
+    animation: cb-turn 0.42s var(--cb-spring);
+  }
+  .login-stage,
+  .u403-stage,
+  .empty,
+  .results p,
+  .sp-body,
+  .cb-s-main,
+  .settings-pane,
+  .reader-layout,
+  .maintain-panel,
+  .archive-panel,
+  .sp-card,
+  .dup-group,
+  .hl-card,
+  .ann-item,
+  .remind-item,
+  .window-tabs {
+    animation: cb-rise 0.38s var(--cb-ease) backwards;
+  }
+  aside,
+  .cb-s-nav,
+  .nav-sub,
+  .folder-row,
+  .folder,
+  .bar h1,
+  .bar h2,
+  .settings-stack {
+    animation: cb-slide 0.36s var(--cb-ease) backwards;
+  }
+  .shell header,
+  .app section > header,
+  .toolbar-actions,
+  .sp-head {
+    animation: cb-rise 0.42s var(--cb-ease) backwards;
+  }
+  .dropdown-menu,
+  .context,
+  .selection-bar {
+    transform-origin: top right;
+    animation: cb-pop 0.26s var(--cb-ease);
+  }
+  .dropdown-menu > :is(button, label),
+  dialog form > label,
+  .choice {
+    animation: cb-rise 0.28s var(--cb-ease) backwards;
+    &:nth-child(2) {
+      animation-delay: 35ms;
+    }
+    &:nth-child(3) {
+      animation-delay: 65ms;
+    }
+    &:nth-child(n + 4) {
+      animation-delay: 90ms;
+    }
+  }
+  .notice,
+  [role="status"]:not(:empty),
+  .due-banner,
+  .selection,
+  .cb-s-msg,
+  .sp-msg {
+    animation: cb-rise 0.36s var(--cb-spring);
+  }
+  .nav-badge,
+  .sp-badge,
+  .active-tag-chip,
+  .entry[data-selected="true"] .pick,
+  :is(aside, .settings-nav, .cb-s-nav) :is(.on, .selected) > svg,
+  .theme-card.on,
+  .sp-tabs .on,
+  input[type="checkbox"]:checked {
+    animation: cb-pop 0.32s var(--cb-ease);
+  }
+  .check-mark path {
+    stroke-dasharray: 30;
+    animation: cb-check 0.34s var(--cb-ease);
+  }
+  button.starred {
+    position: relative;
+  }
+  button.starred svg {
+    animation: cb-star 0.49s var(--cb-ease);
+  }
+  button.starred::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    pointer-events: none;
+    border: 2px solid currentColor;
+    animation: cb-ring 0.48s ease-out both;
+  }
+  dialog[open] {
+    animation: cb-dialog 0.36s var(--cb-ease);
+  }
+  dialog[open]::backdrop,
+  .veil {
+    animation: cb-fade 0.24s ease-out;
+  }
+  @media (max-width: 800px) {
+    .shell aside.show {
+      animation: cb-drawer 0.32s var(--cb-ease);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

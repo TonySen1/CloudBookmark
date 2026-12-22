@@ -28,19 +28,31 @@ export function failureText(error?: string | null) {
   return error.length > 20 ? "归档失败" : error;
 }
 export type Stage = keyof typeof archiveNames;
+// Avoid repeating failed third-party requests when switching layouts.
+// Keep the cooldown in memory only and bound it for long-lived tabs.
+const coverFailures = new Map<string, number>();
 export function RemoteCover({ src }: { src?: string }) {
-  const [failed, hide] = useState(false);
+  const [failed, hide] = useState(
+    () => !!src && (coverFailures.get(src) ?? 0) > Date.now(),
+  );
   if (failed || !src || !src.startsWith("https://")) return null;
   return (
-    <img
-      className="cover"
-      alt=""
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      src={src}
-      onError={() => hide(true)}
-    />
+    <div className="cover-slot">
+      <img
+        className="cover"
+        alt=""
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        src={src}
+        onError={() => {
+          if (coverFailures.size >= 256)
+            coverFailures.delete(coverFailures.keys().next().value!);
+          coverFailures.set(src, Date.now() + 60_000);
+          hide(true);
+        }}
+      />
+    </div>
   );
 }
 export function Archives({

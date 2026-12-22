@@ -6,6 +6,7 @@ import { client, type Tokens } from "../../../../packages/domain/client";
 import type { Anchor, AnchorState, HighlightColor } from "../../../../packages/domain/annotations";
 import type { Link } from "../../../../packages/domain/html";
 import "./style.css";
+import "../../../../packages/motion";
 
 type AnnotationItem = {
   id: string;
@@ -289,7 +290,7 @@ function SidePanel() {
           书签浏览
         </button>
       </div>
-      <div className="sp-body">
+      <div key={tab} className="sp-body">
         {msg && <div className="sp-msg">{msg}</div>}
         {tab === "annotations" ? (
           <>

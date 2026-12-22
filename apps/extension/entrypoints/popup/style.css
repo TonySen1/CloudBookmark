@@ -105,12 +105,18 @@ img {
   border-radius: 3px;
 }
 .app {
+  overflow: clip;
   width: 800px;
   height: 600px;
   display: grid;
   grid-template-columns: 210px 1fr;
 }
+.app > main {
+  transform-origin: right center;
+  background: var(--bg);
+}
 .app.rail {
+  background: var(--aside);
   grid-template-columns: 52px 1fr;
 }
 main,

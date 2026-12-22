@@ -646,6 +646,45 @@ try {
       assert.ok(
         await page.evaluate(() => document.documentElement.scrollWidth <= 390),
       );
+      // Cover requests stay opt-in. A failed URL should not be requested
+      // again on every layout change, and must not leave an empty card slot.
+      await page.setViewportSize({ width: 1280, height: 800 });
+      let failures = 0;
+      await page.route("https://cover.example/**", async (route) => {
+        assert.equal(route.request().headers().referer, undefined);
+        if (route.request().url().endsWith("/missing")) {
+          failures++;
+          await route.fulfill({ status: 404 });
+        } else {
+          await route.fulfill({ contentType: "image/png", body: sample });
+        }
+      });
+      await page.route("**/api/library", async (route) => {
+        const response = await route.fetch();
+        const library = await response.json();
+        const active = library.links.filter((b: { trashed: string | null }) => !b.trashed);
+        active[0].cover = "https://cover.example/sample";
+        active[1].cover = "https://cover.example/missing";
+        await route.fulfill({ response, json: library });
+      });
+      await page.reload();
+      await page.locator(".rows .entry").first().waitFor();
+      await switchView("分栏视图");
+      assert.equal(await page.locator(".cover-slot").count(), 0);
+      page.once("dialog", (d) => d.accept());
+      await switchView("显示外部封面");
+      const cover = page.locator('img.cover[src$="/sample"]');
+      await cover.evaluate((img: HTMLImageElement) => img.decode());
+      await page.waitForFunction(() => document.querySelectorAll(".cover-slot").length === 1);
+      assert.equal(failures, 1);
+      assert.ok(await cover.evaluate((img) => img.clientHeight > 0));
+      await switchView("列表视图");
+      await switchView("网格视图");
+      await cover.evaluate((img: HTMLImageElement) => img.decode());
+      assert.equal(await page.locator(".cover-slot").count(), 1);
+      assert.equal(failures, 1);
+      await switchView("隐藏外部封面");
+      assert.equal(await page.locator(".cover-slot").count(), 0);
       assert.deepEqual(violations, []);
       console.log(channel, "Web OK");
     } finally {
@@ -690,6 +729,26 @@ try {
         path: ".cache/popup-" + channel + ".png",
         clip: { x: 0, y: 0, width: 800, height: 600 },
       });
+      // Reverse the transition before it ends. The final width and hit targets
+      // must match the grid, even when a toggle interrupts the previous one.
+      const pane = popup.locator(".app > main");
+      const railWidth = () => pane.evaluate((el) => el.getBoundingClientRect().left);
+      const full = await railWidth();
+      const fold = popup.getByTitle("折叠侧边栏");
+      const expand = popup.getByTitle("展开侧边栏");
+      await fold.click();
+      await expand.click();
+      await pane.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      assert.equal(await railWidth(), full);
+      await popup.emulateMedia({ reducedMotion: "reduce" });
+      await fold.click();
+      await expand.waitFor();
+      assert.ok((await railWidth()) < full);
+      assert.equal(await pane.evaluate((el) => el.getAnimations().length), 0);
+      await expand.click();
+      await fold.waitFor();
+      assert.equal(await railWidth(), full);
+      await popup.emulateMedia({ reducedMotion: "no-preference" });
       await popup.getByLabel("搜索书签").fill("参考资料 " + channel);
       await popup.locator(".row").first().waitFor();
       assert.equal(await popup.locator(".row").count(), 1);
