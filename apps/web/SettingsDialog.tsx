@@ -7,13 +7,20 @@ import {
   X,
   Download,
   RefreshCw,
+  Palette,
+  Sun,
+  Moon,
+  Monitor,
 } from "lucide-react";
+import type { ThemePref } from "./theme";
 
-type Tab = "account" | "import" | "backup" | "2fa";
+type Tab = "account" | "appearance" | "import" | "backup" | "2fa";
 
 type SettingsDialogProps = {
   api: (path: string, body?: unknown) => Promise<any>;
   version: string;
+  theme: ThemePref;
+  onThemeChange: (p: ThemePref) => void;
   onClose: () => void;
   onChanged: () => Promise<void>;
   onOpenBackup: () => void;
@@ -22,6 +29,8 @@ type SettingsDialogProps = {
 export function SettingsDialog({
   api,
   version,
+  theme,
+  onThemeChange,
   onClose,
   onChanged,
   onOpenBackup,
@@ -96,7 +105,8 @@ export function SettingsDialog({
           {(
             [
               ["account", "账户", User],
-              ["import", "导入", Upload],
+              ["appearance", "外观", Palette],
+              ["import", "导入与导出", Upload],
               ["backup", "备份", Database],
               ["2fa", "2FA", Lock],
             ] as const
@@ -119,13 +129,14 @@ export function SettingsDialog({
               {
                 {
                   account: "账户设置",
+                  appearance: "外观与主题",
                   import: "导入与导出",
                   backup: "备份状态",
                   "2fa": "两步验证（2FA）",
                 }[tab]
               }
             </h2>
-            <button type="button" title="关闭" onClick={onClose}>
+            <button type="button" title="关闭" aria-label="关闭" onClick={onClose}>
               <X size={18} />
             </button>
           </div>
@@ -183,6 +194,32 @@ export function SettingsDialog({
                 保存账户设置
               </button>
             </form>
+          )}
+          {tab === "appearance" && (
+            <div className="settings-stack">
+              <p className="muted">选择网页版界面主题，偏好仅保存在当前浏览器。</p>
+              <div className="theme-grid" role="group" aria-label="主题">
+                {(
+                  [
+                    ["light", Sun, "浅色主题"],
+                    ["dark", Moon, "深色主题"],
+                    ["system", Monitor, "跟随系统"],
+                  ] as const
+                ).map(([value, Icon, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    title={label}
+                    aria-pressed={theme === value}
+                    className={"theme-card" + (theme === value ? " on" : "")}
+                    onClick={() => onThemeChange(value)}
+                  >
+                    <Icon size={20} />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
           {tab === "import" && (
             <div className="settings-stack">

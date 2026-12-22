@@ -758,7 +758,7 @@ test("M1 PostgreSQL integration", async (t) => {
     const { totpCode } = await import("../apps/api/totp.ts");
     const status = await call("status");
     assert.equal(status.initialized, true);
-    assert.equal(status.version, "0.6.1");
+    assert.equal(status.version, "0.6.2");
 
     const a = await call("bookmarks", { url: "https://order.example/1", title: "排序一" });
     const b = await call("bookmarks", { url: "https://order.example/2", title: "排序二" });
@@ -767,6 +767,11 @@ test("M1 PostgreSQL integration", async (t) => {
     const idxA = lib.links.findIndex((x: any) => x.id === a.id);
     const idxB = lib.links.findIndex((x: any) => x.id === b.id);
     assert.ok(idxA >= 0 && idxB >= 0 && idxA < idxB);
+    const c = await call("bookmarks", { url: "https://order.example/3", title: "新置顶" });
+    const lib2 = await call("library");
+    const idxC = lib2.links.findIndex((x: any) => x.id === c.id);
+    const idxA2 = lib2.links.findIndex((x: any) => x.id === a.id);
+    assert.ok(idxC === 0 && idxC < idxA2);
 
     const acct = await call("account");
     assert.equal(acct.username, creds.username);

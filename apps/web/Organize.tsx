@@ -215,6 +215,8 @@ export function useOrganize({
   const trash = !!selected[0]?.trashed;
   const locked = busy || working;
   return {
+    mode,
+    toggleMode: () => (mode ? reset() : enable(true)),
     folder: (f: Folder) => ({
       ...target(f),
       draggable: true,
@@ -228,6 +230,12 @@ export function useOrganize({
     entry: (b: Link) => ({
       draggable: !b.trashed,
       "data-selected": ids.includes(b.id),
+      onClick: (e: React.MouseEvent) => {
+        if (e.shiftKey || e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          toggle(b, e.shiftKey);
+        }
+      },
       onDragStart: (e: React.DragEvent) => start(e, b),
       onDragEnd: () => {
         drag.current = {};

@@ -41,7 +41,6 @@ export function SettingsView({
   const [username, setUsername] = useState("");
   const [origins, setOrigins] = useState<string[]>([]);
   const [ops, setOps] = useState<QueuedOp[]>([]);
-  const [highlightSaved, setHighlightSaved] = useState(true);
   const [serverVer, setServerVer] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -76,13 +75,11 @@ export function SettingsView({
       "auth",
       "username",
       "authorizedOrigins",
-      "highlightSaved",
     ])) as {
       base?: string;
       auth?: Tokens | null;
       username?: string;
       authorizedOrigins?: string[];
-      highlightSaved?: boolean;
     };
     const nextBase = (data.base || "http://127.0.0.1:13789").replace(/\/$/, "");
     const nextUser = data.username || "";
@@ -91,7 +88,6 @@ export function SettingsView({
     setUsername(nextUser);
     setNewUser(nextUser);
     setOrigins(data.authorizedOrigins || []);
-    setHighlightSaved(data.highlightSaved !== false);
     setOps(await listOps(accountKey(nextBase, nextUser)));
   }
 
@@ -223,7 +219,7 @@ export function SettingsView({
         <div className="cb-s-profile">
           <BrandMark size={26} />
           <div>
-            <strong>{username || "CloudBookmark"}</strong>
+            <strong>CloudBookmark</strong>
             <small>{base.replace(/^https?:\/\//, "")}</small>
           </div>
         </div>
@@ -240,7 +236,7 @@ export function SettingsView({
           </button>
         ))}
         <div className="cb-s-ver">
-          CloudBookmark v0.6.1{serverVer ? ` · 服务端 v${serverVer}` : ""}
+          CloudBookmark v0.6.2{serverVer ? ` · 服务端 v${serverVer}` : ""}
         </div>
       </div>
 
@@ -278,25 +274,12 @@ export function SettingsView({
                 </button>
               </div>
               <p className="cb-s-muted">
-                当前账号：{username || "未登录"} · 扩展版本：0.6.1
+                当前账号：{username || "未登录"} · 扩展版本：0.6.2
               </p>
             </div>
 
             <div className="cb-s-sec">
-              <h3>显示与权限</h3>
-              <label className="cb-s-check">
-                <input
-                  type="checkbox"
-                  checked={highlightSaved}
-                  onChange={(e) => {
-                    setHighlightSaved(e.target.checked);
-                    void chrome.storage.local.set({
-                      highlightSaved: e.target.checked,
-                    });
-                  }}
-                />
-                在「+」按钮右上角标示已收藏页面（小绿点）
-              </label>
+              <h3>网页划线权限</h3>
               <p className="cb-s-muted">
                 已授权网页划线站点（{origins.length}）
               </p>

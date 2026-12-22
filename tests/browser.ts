@@ -80,15 +80,41 @@ try {
       await page.getByText("参考资料 " + channel, { exact: true }).waitFor();
       await page.getByTitle("取消星标").click();
       await page.getByText("还没有星标书签").waitFor();
+      const openMaint = async (label: string) => {
+        const maintBtn = page.locator("nav .nav-group-btn").filter({ hasText: "维护" });
+        if ((await maintBtn.getAttribute("aria-expanded")) !== "true") {
+          await maintBtn.click();
+        }
+        await page.locator("nav").getByText(label).click();
+      };
+      const switchView = async (label: string) => {
+        await page.getByTitle("切换视图").click();
+        await page.locator(".dropdown-menu").getByText(label, { exact: true }).click();
+      };
+      const refreshWeb = async () => {
+        const more = page.getByTitle("更多操作");
+        if (await more.isVisible()) {
+          await more.click();
+          await page.locator(".dropdown-menu").getByText("刷新书签库").click();
+        } else {
+          await page.getByTitle("刷新").click();
+        }
+      };
+      const setThemeInSettings = async (label: string) => {
+        await page.locator("aside footer").getByText("设置").click();
+        await dialog.locator(".settings-nav").getByText("外观").click();
+        await dialog.getByTitle(label).click();
+        await dialog.getByTitle("关闭").click();
+      };
       await page.locator("nav").getByText("全部书签").click();
       await page.getByLabel("搜索").fill(channel);
       await page.getByTitle("移至回收站").click();
+      await page.locator(".notice").getByText("撤销").waitFor();
       await page.getByText("没有匹配的书签").waitFor();
-      await page.locator("nav").getByText("回收站").click();
+      await page.locator("aside").getByText("回收站").click();
       await page.getByTitle("恢复").click();
       await page.getByText("回收站为空").waitFor();
       await page.locator("nav").getByText("全部书签").click();
-      page.once("dialog", (d) => d.accept());
       const source =
         '<DL><DT><A HREF="https://example.org/icon-' +
         channel +
@@ -97,17 +123,21 @@ try {
         '">图标 ' +
         channel +
         "</A></DL>";
-      await page.locator("#file").setInputFiles({
+      await page.locator("aside footer").getByText("设置").click();
+      await dialog.locator(".settings-nav").getByText("导入与导出").click();
+      await dialog.locator('input[type="file"]').setInputFiles({
         name: "bookmarks.html",
         mimeType: "text/html",
         buffer: Buffer.from(source),
       });
+      await dialog.locator(".notice").getByText(/已导入/).waitFor();
+      await dialog.getByTitle("关闭").click();
       await page.getByText("图标 " + channel, { exact: true }).waitFor();
       await page
         .locator(".rows .letter img[src^='data:']")
         .first()
         .evaluate((img: HTMLImageElement) => img.decode());
-      await page.locator("nav").getByText("网页归档").click();
+      await openMaint("网页归档");
       await page.getByRole("button", { name: /^等待处理 [0-9]/ }).click();
       await page.locator(".doc-state").first().waitFor();
       assert.equal(
@@ -127,17 +157,23 @@ try {
         .filter({ hasText: "开发资源 " + channel });
       await sourceFolder.dragTo(parent);
       await page.getByText("合集位置已更新").waitFor();
+      // Parent folder can collapse and re-expand its children in Web.
+      await page.getByLabel("折叠开发资源 " + channel).click();
+      assert.equal(await sourceFolder.count(), 0);
+      await page.getByLabel("展开开发资源 " + channel).click();
+      await sourceFolder.waitFor();
       await sourceFolder.click({ button: "right" });
       await page.getByText("移出上级合集").click();
       await page.waitForFunction(
         (n) =>
-          Array.from(document.querySelectorAll<HTMLElement>("nav button")).some(
-            (x) => x.textContent?.includes(n) && x.style.paddingLeft === "12px",
+          Array.from(document.querySelectorAll<HTMLElement>("nav .folder-row")).some(
+            (x) => x.textContent?.includes(n) && x.style.paddingLeft === "4px",
           ),
         "子目录 " + channel,
       );
       await page.locator("nav").getByText("全部书签").click();
-      await page.getByTitle("多选书签").click();
+      await page.getByTitle("更多操作").click();
+      await page.locator(".dropdown-menu").getByText("多选书签").click();
       await page.getByLabel("全选当前结果").check();
       await page.getByText("添加标签", { exact: true }).click();
       await dialog.getByLabel("标签").fill("批量检查");
@@ -160,7 +196,7 @@ try {
       await page.waitForFunction(
         () => !document.querySelector(".entry .meta svg"),
       );
-      await page.getByTitle("网格视图").click();
+      await switchView("网格视图");
       await page.locator(".tiles .entry").first().waitFor();
       await page.getByTitle("归档与附件").first().click();
       await dialog.getByText("等待处理").waitFor();
@@ -172,7 +208,8 @@ try {
       await dialog.getByText("预览附件", { exact: true }).click();
       await dialog.locator('img[src^="blob:"]').evaluate((img: HTMLImageElement) => img.decode());
       await dialog.getByTitle("关闭").click();
-      await page.getByText("备份与恢复").click();
+      await page.locator("aside footer").getByText("设置").click();
+      await dialog.locator(".settings-nav").getByText("备份").click();
       await dialog.getByText("立即备份").click();
       await dialog.getByText("本地快照已写入").waitFor();
       await dialog.getByTitle("关闭").click();
@@ -181,11 +218,11 @@ try {
         .first()
         .evaluate((img: HTMLImageElement) => img.decode());
       await page.screenshot({ path: ".cache/" + channel + ".png" });
-      // Theme: dark applies immediately, survives reload, and system stays selectable.
+      // Theme: dark applies immediately, survives reload, and matches extension palette.
       const theme = () =>
         page.evaluate(() => document.documentElement.dataset.theme);
       assert.equal(await theme(), "light");
-      await page.getByTitle("深色主题").click();
+      await setThemeInSettings("深色主题");
       assert.equal(await theme(), "dark");
       assert.equal(
         await page.evaluate(
@@ -200,48 +237,39 @@ try {
       await page.reload();
       await page.locator(".tiles .entry").first().waitFor();
       assert.equal(await theme(), "dark");
-      assert.equal(
-        await page.getByTitle("深色主题").getAttribute("aria-pressed"),
-        "true",
-      );
       await page.screenshot({ path: ".cache/" + channel + "-dark.png" });
-      await page.getByTitle("跟随系统").click();
+      await setThemeInSettings("跟随系统");
       assert.equal(await theme(), "light");
       assert.equal(
         await page.evaluate(() => localStorage.getItem("theme")),
         "system",
       );
-      await page.getByTitle("浅色主题").click();
+      await setThemeInSettings("浅色主题");
       assert.equal(await theme(), "light");
-      // Views and field preferences: title view keeps only titles, masonry uses cards,
+      // Views and field preferences: list/grid/masonry only (title view removed),
       // hiding fields hides them immediately, persists across reload and can be restored.
-      await page.getByTitle("标题视图").click();
-      await page.locator(".rows.titles .entry").first().waitFor();
-      assert.equal(
-        await page
-          .locator(
-            ".rows.titles .meta, .rows.titles .summary, .rows.titles .tag, .rows.titles .letter",
-          )
-          .count(),
-        0,
-      );
-      assert.ok(
-        (await page.locator(".rows.titles .content a").count()) >= 2,
-      );
-      await page.screenshot({ path: ".cache/" + channel + "-title.png" });
-      await page.getByTitle("瀑布流视图").click();
+      await switchView("分栏视图");
       await page.locator(".masonry .entry").first().waitFor();
       assert.ok((await page.locator(".masonry .entry").count()) >= 2);
       await page.screenshot({ path: ".cache/" + channel + "-masonry.png" });
+      await page.getByTitle("切换视图").click();
       assert.equal(
-        await page.getByTitle("显示外部封面").isVisible(),
+        await page.locator(".dropdown-menu").getByText("显示外部封面").isVisible(),
         true,
       );
+      assert.equal(
+        await page.locator(".dropdown-menu").getByText("标题视图").count(),
+        0,
+      );
+      await page.keyboard.press("Escape");
       await page.getByTitle("显示字段").click();
+      const fieldsMenu = page.locator(".fields-menu");
+      await fieldsMenu.waitFor();
+      assert.equal(await page.locator("dialog[open]").count(), 0);
       await page.screenshot({ path: ".cache/" + channel + "-fields.png" });
-      await dialog.getByLabel("时间").uncheck();
-      await dialog.getByLabel("标签").uncheck();
-      await dialog.getByTitle("关闭").click();
+      await fieldsMenu.getByLabel("时间").uncheck();
+      await fieldsMenu.getByLabel("标签").uncheck();
+      await page.keyboard.press("Escape");
       assert.equal(await page.locator(".entry time").count(), 0);
       assert.equal(await page.locator(".tag").count(), 0);
       await page.reload();
@@ -249,12 +277,13 @@ try {
       assert.equal(await page.locator(".entry time").count(), 0);
       assert.equal(await page.locator(".tag").count(), 0);
       await page.getByTitle("显示字段").click();
-      assert.equal(await dialog.getByLabel("时间").isChecked(), false);
-      await dialog.getByLabel("时间").check();
-      await dialog.getByLabel("标签").check();
-      await dialog.getByTitle("关闭").click();
+      await fieldsMenu.waitFor();
+      assert.equal(await fieldsMenu.getByLabel("时间").isChecked(), false);
+      await fieldsMenu.getByLabel("时间").check();
+      await fieldsMenu.getByLabel("标签").check();
+      await page.keyboard.press("Escape");
       assert.ok((await page.locator(".tag").count()) > 0);
-      await page.getByTitle("网格视图").click();
+      await switchView("网格视图");
       await page.locator(".tiles .entry").first().waitFor();
       // Duplicates and dead-link management: merge keeps one, trashes the rest,
       // and the link check panel stays idle until the user asks for a check.
@@ -283,8 +312,8 @@ try {
         });
         assert.equal(res.statusCode, 200, res.body);
       }
-      await page.getByTitle("刷新").click();
-      await page.locator("nav").getByText("重复书签").click();
+      await refreshWeb();
+      await openMaint("重复书签");
       await page.locator(".dup-group").waitFor();
       assert.equal(await page.locator(".dup-group").count(), 1);
       assert.equal(await page.locator(".dup-item").count(), 2);
@@ -303,7 +332,7 @@ try {
           .groups.filter((g: any) => g.key.includes("-dup-" + channel)).length,
         0,
       );
-      await page.locator("nav").getByText("回收站").click();
+      await page.locator("aside").getByText("回收站").click();
       const trashed = page.locator(".tiles .entry");
       await trashed.first().waitFor();
       assert.equal(await trashed.count(), 1);
@@ -320,7 +349,7 @@ try {
       } finally {
         await cleanup.end();
       }
-      await page.locator("nav").getByText("死链检查").click();
+      await openMaint("死链检查");
       await page.locator(".checks-panel").getByText("尚未检查").waitFor();
       assert.equal(
         await page
@@ -331,7 +360,7 @@ try {
       assert.equal(await page.locator(".check-item").count(), 0);
       await page.screenshot({ path: ".cache/" + channel + "-checks.png" });
       await page.locator("nav").getByText("全部书签").click();
-      await page.getByTitle("网格视图").click();
+      await switchView("网格视图");
       await page.locator(".tiles .entry").first().waitFor();
       // Reminders: set from the edit dialog, confirm the in-app banner, the browser
       // notification handoff, snooze and completion. No real OS toast is checked.
@@ -349,7 +378,7 @@ try {
         },
       });
       assert.equal(createdRemind.statusCode, 200, createdRemind.body);
-      await page.getByTitle("刷新").click();
+      await refreshWeb();
       const remindEntry = page
         .locator(".tiles .entry")
         .filter({ hasText: remindTitle });
@@ -385,20 +414,20 @@ try {
         FakeNotification.prototype.dispatchEvent = () => true;
         window.Notification = FakeNotification;
       })()`);
-      await page.getByTitle("刷新").click();
+      await refreshWeb();
       await page.waitForFunction(
         () => ((window as any).__notified || []).length > 0,
       );
       const notified = await page.evaluate(() => (window as any).__notified);
       assert.match(JSON.stringify(notified[0]), /提醒测试 /);
       assert.ok(String(notified[0].options.tag).startsWith("cloudbookmark-"));
-      await page.getByTitle("刷新").click();
+      await refreshWeb();
       await page.waitForTimeout(300);
       assert.equal(
         await page.evaluate(() => (window as any).__notified.length),
         1,
       );
-      await page.locator("nav").getByText("到期提醒").click();
+      await openMaint("到期提醒");
       await page.locator(".remind-panel").waitFor();
       await page
         .locator(".notify-state.on")
@@ -433,7 +462,7 @@ try {
         null,
       );
       await page.locator("nav").getByText("全部书签").click();
-      await page.getByTitle("网格视图").click();
+      await switchView("网格视图");
       await page.locator(".tiles .entry").first().waitFor();
       // Reader highlights, annotations and anchor relocation across body edits.
       const noteTitle = "批注测试 " + channel;
@@ -493,7 +522,7 @@ try {
         const initial =
           "开篇导语。云端批注功能用来标记重点段落。中间还有一段普通文字。最后是收尾句。";
         await setBody(initial);
-        await page.getByTitle("刷新").click();
+        await refreshWeb();
         await page
           .locator(".tiles .entry")
           .filter({ hasText: noteTitle })
@@ -607,17 +636,12 @@ try {
       assert.ok(
         await page.evaluate(() => document.documentElement.scrollWidth <= 390),
       );
-      await page.getByTitle("瀑布流视图").click();
+      await switchView("分栏视图");
       await page.locator(".masonry .entry").first().waitFor();
       assert.ok(
         await page.evaluate(() => document.documentElement.scrollWidth <= 390),
       );
-      await page.getByTitle("标题视图").click();
-      await page.locator(".rows.titles .entry").first().waitFor();
-      assert.ok(
-        await page.evaluate(() => document.documentElement.scrollWidth <= 390),
-      );
-      await page.getByTitle("列表视图").click();
+      await switchView("列表视图");
       await page.locator(".rows .entry").first().waitFor();
       assert.ok(
         await page.evaluate(() => document.documentElement.scrollWidth <= 390),
@@ -671,12 +695,14 @@ try {
       assert.equal(await popup.locator(".row").count(), 1);
       await popup.getByText("开发资源 " + channel, { exact: true }).click();
       await popup.getByTitle("收藏当前页").click();
-      await popup.getByLabel("标题").fill("扩展保存 " + channel);
-      assert.equal(writes.length, 0);
-      await popup.getByText("保存书签").click();
-      await popup.getByText("书签已保存").waitFor();
+      await popup.getByText("已收藏到 开发资源 " + channel).waitFor();
       assert.equal(writes.length, 1);
-      await popup.locator(".saved-dot").waitFor();
+      assert.equal(await popup.locator(".saved-dot").count(), 0);
+      await popup.getByTitle("当前页面已收藏（点击编辑）").click();
+      await popup.getByLabel("标题").fill("扩展保存 " + channel);
+      await popup.getByText("保存更改").click();
+      await popup.getByText("更改已保存").waitFor();
+      assert.equal(writes.length, 2);
       await popup.getByTitle("选项").click();
       await popup.locator(".cb-settings").waitFor();
       await popup.screenshot({
@@ -687,11 +713,19 @@ try {
       await popup.getByLabel("搜索书签").waitFor();
       await popup.reload();
       await popup.getByText("扩展保存 " + channel, { exact: true }).waitFor();
-      assert.equal(writes.length, 1);
+      assert.equal(writes.length, 2);
       await popup.getByTitle("编辑书签").click();
       await popup.getByLabel("标签").fill("测试");
       await popup.getByText("保存更改").click();
       await popup.getByText("更改已保存").waitFor();
+      // Extension star & starred view check
+      await popup.getByTitle("添加星标").first().click();
+      await popup.getByTitle("取消星标").first().waitFor();
+      await popup.locator("nav").getByText("星标书签").click();
+      await popup.getByText("扩展保存 " + channel, { exact: true }).waitFor();
+      await popup.getByTitle("取消星标").first().click();
+      await popup.getByText("还没有星标书签").waitFor();
+      await popup.getByText("开发资源 " + channel, { exact: true }).click();
       const commands = await popup.evaluate(() => chrome.commands.getAll());
       assert.ok(commands.some((c) => c.name === "collect"));
       assert.ok(commands.some((c) => c.name === "open-sidepanel"));
@@ -701,7 +735,7 @@ try {
       await optionsPage.getByLabel("服务器地址").fill(base);
       await optionsPage.getByRole("button", { name: "检测连接" }).click();
       await optionsPage.getByText(/连接成功/).waitFor();
-      await optionsPage.getByText("扩展版本：0.6.1").waitFor();
+      await optionsPage.getByText("扩展版本：0.6.2").waitFor();
       const savedBase = await optionsPage.evaluate(async () => {
         const d = (await chrome.storage.local.get("base")) as { base?: string };
         return d.base;

@@ -2,7 +2,7 @@ import { defineConfig } from "wxt";
 export default defineConfig({
   manifest: {
     name: "CloudBookmark",
-    version: "0.6.1",
+    version: "0.6.2",
     description: "浏览、搜索和管理私有书签库，手动收藏与网页划线批注",
     permissions: [
       "activeTab",

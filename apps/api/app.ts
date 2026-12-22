@@ -20,7 +20,7 @@ import { canonicalUrl } from "../../packages/domain/url.ts";
 import { duplicateGroups } from "./maintenance.ts";
 import { migrate } from "./schema.ts";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "./totp.ts";
-const APP_VERSION = "0.6.1";
+const APP_VERSION = "0.6.2";
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 function fail(message: string, statusCode = 400, code?: string): never {
   throw Object.assign(new Error(message), { statusCode, ...(code ? { code } : {}) });
@@ -94,6 +94,17 @@ async function put(db: DB, b: Partial<Link>, id?: string) {
     folder = b.collection ? uuid(b.collection) : null,
     hasRemind = Object.prototype.hasOwnProperty.call(b, "remind_at"),
     remind = hasRemind ? parseRemind(b.remind_at) : null;
+  let pos: number | null = null;
+  if (!id) {
+    const m = (
+      await sql<{
+        m: number | null;
+      }>`select min(position_index) as m from bookmarks where trashed is null`.execute(
+        db,
+      )
+    ).rows[0]?.m;
+    if (m !== null && m !== undefined) pos = m - 1;
+  }
   const result = id
     ? await sql<{
         id: string;
@@ -102,7 +113,7 @@ async function put(db: DB, b: Partial<Link>, id?: string) {
       )
     : await sql<{
         id: string;
-      }>`insert into bookmarks(title,url,note,collection,icon,remind_at) values(${title},${url},${note},${folder},${siteIcon(b.icon, url)},${remind}::timestamptz) returning id`.execute(
+      }>`insert into bookmarks(title,url,note,collection,icon,remind_at,position_index) values(${title},${url},${note},${folder},${siteIcon(b.icon, url)},${remind}::timestamptz,${pos}) returning id`.execute(
         db,
       );
   const key = result.rows[0]?.id || fail("书签已变动，请刷新后再编辑", 409);

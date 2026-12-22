@@ -2,18 +2,18 @@
 
 [中文](README.md) | English
 
-A self-hosted, single-user bookmark manager (**v0.6.1**) with full-text archiving, web page highlights and annotations, real-time backup & disaster recovery, TOTP 2FA, and a Chrome / Edge MV3 extension.
+A self-hosted, single-user bookmark manager (**v0.6.2**) with full-text archiving, web page highlights and annotations, real-time backup & disaster recovery, TOTP 2FA, and a Chrome / Edge MV3 extension.
 
 Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · NAS Deployment: [docs/nas-deploy.md](docs/nas-deploy.md) · Reverse Proxy Templates: [infra/README.md](infra/README.md)
 
 ## Features
 
 - **Bookmark Management**: Nested collections, tags, multi-select bulk actions, drag-and-drop sorting and moving, context menus, trash, duplicate merging, manual dead-link checks, and due reminders.
-- **Views & Themes**: List, grid, title, and masonry layouts; customizable visible fields; light, dark, and system themes.
+- **Views & Themes**: List, grid, and masonry layouts; non-modal field filter & sort dropdowns; light, dark, and system themes with unified teal palette.
 - **Archiving & Search**: Offline article extraction and PDF text indexing (PostgreSQL + `pg_trgm`), file attachments (up to 23 MiB: PDF, PNG, JPEG, GIF, MP4, ID3 MP3).
 - **Highlights & Annotations**: Four-color highlights and text notes on both archived articles and live web pages, with context-based anchor relocation and manual rebinding.
 - **Security & Backup**: Single-admin setup (Argon2id + rotating JWT refresh), TOTP two-factor authentication, two-column settings center (Account / Import / Backup / 2FA), standalone Worker for real-time dual-format snapshots, and empty-volume disaster recovery.
-- **Browser Extension (MV3)**: Quick save, batch window capture, side panel annotations, `cb` omnibox search, IndexedDB offline queue, saved-page indicator dot, and both standalone-tab and in-popup settings.
+- **Browser Extension (MV3)**: One-click save, batch window capture, inline star & undo trash, collapsible sidebar & collections, scoped search toggle, side panel annotations, `cb` omnibox search, IndexedDB offline queue, and standalone-tab & in-popup settings.
 
 ## Quick Start (Docker / GHCR & Docker Hub)
 
@@ -21,15 +21,15 @@ Prebuilt multi-arch images support `linux/amd64` and `linux/arm64`:
 
 ```text
 # GHCR (recommended)
-ghcr.io/tonysen1/cloudbookmark:0.6.1
+ghcr.io/tonysen1/cloudbookmark:0.6.2
 ghcr.io/tonysen1/cloudbookmark:latest
 
 # Docker Hub
-notfazess/cloudbookmark:0.6.1
+notfazess/cloudbookmark:0.6.2
 notfazess/cloudbookmark:latest
 ```
 
-1. Download `docker-compose.release.yml` and `default.env.example` from [GitHub Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.1).
+1. Download `docker-compose.release.yml` and `default.env.example` from [GitHub Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.2).
 2. Rename `default.env.example` to `.env`, generate two independent values with `openssl rand -hex 32` for `DB_PASSWORD` and `JWT_SECRET`, and set `PUBLIC_HOST` if deploying behind a reverse proxy domain.
 3. Start the stack:
 
@@ -53,7 +53,7 @@ docker compose up -d --build --wait
 
 ## Browser Extension (Chrome / Edge)
 
-1. Download and unzip `cloudbookmark-0.6.1-chrome.zip` from [Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.1) (or build from source to `apps/extension/.output/chrome-mv3`).
+1. Download and unzip `cloudbookmark-0.6.2-chrome.zip` from [Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.2) (or build from source to `apps/extension/.output/chrome-mv3`).
 2. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder.
 

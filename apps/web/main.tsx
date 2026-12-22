@@ -7,7 +7,6 @@ import { useOrganize } from "./Organize";
 import { Tools } from "./Tools";
 import { Archives, archiveNames, RemoteCover, type Stage } from "./Archives";
 import {
-  Database,
   BookOpen,
   Star,
   Archive,
@@ -17,7 +16,6 @@ import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Bookmark,
-  Cloud,
   Folder,
   FolderPlus,
   Inbox,
@@ -27,20 +25,16 @@ import {
   LayoutGrid,
   List,
   LogOut,
-  Download,
-  Upload,
   RotateCcw,
   Pencil,
   Menu,
   X,
   ChevronRight,
+  ChevronDown,
   Library,
-  ArrowUpRight,
   RefreshCw,
   Sun,
   Moon,
-  Monitor,
-  Type,
   Columns3,
   SlidersHorizontal,
   Copy,
@@ -48,18 +42,29 @@ import {
   HeartPulse,
   Bell,
   BellRing,
+  ArrowDownWideNarrow,
+  MoreHorizontal,
+  Check,
+  CheckSquare,
 } from "lucide-react";
 import { client, type Tokens } from "../../packages/domain/client";
 import type { Link, Folder as Group } from "../../packages/domain/html";
 import { applyTheme, useTheme } from "./theme";
 import "./style.css";
-type Layout = "list" | "grid" | "title" | "masonry";
+type Layout = "list" | "grid" | "masonry";
 const layouts = [
-  ["list", List, "列表视图"],
-  ["grid", LayoutGrid, "网格视图"],
-  ["title", Type, "标题视图"],
-  ["masonry", Columns3, "瀑布流视图"],
+  ["list", List, "列表视图", "列表"],
+  ["grid", LayoutGrid, "网格视图", "网格"],
+  ["masonry", Columns3, "分栏视图", "分栏"],
 ] as const;
+type SortKey = "default" | "newest" | "oldest" | "title" | "domain";
+const sortOptions: readonly [SortKey, string][] = [
+  ["default", "默认顺序"],
+  ["newest", "最新收藏"],
+  ["oldest", "最早收藏"],
+  ["title", "按标题"],
+  ["domain", "按网站"],
+];
 const fieldsList = [
   ["domain", "域名"],
   ["time", "时间"],
@@ -70,7 +75,11 @@ const fieldsList = [
 type Field = (typeof fieldsList)[number][0];
 function readLayout(): Layout {
   const v = localStorage.layout;
-  return v === "grid" || v === "title" || v === "masonry" ? v : "list";
+  return v === "grid" || v === "masonry" ? v : "list";
+}
+function readSort(): SortKey {
+  const v = localStorage.sort;
+  return sortOptions.some(([k]) => k === v) ? (v as SortKey) : "default";
 }
 function readFields(): Record<Field, boolean> {
   let saved: Record<string, unknown> = {};
@@ -231,15 +240,29 @@ function App() {
     [tag, filter] = useState(""),
     [edit, open] = useState<Edit>(),
     [mode, layout] = useState<Layout>(readLayout),
+    [sort, setSort] = useState<SortKey>(readSort),
+    [openMenu, setOpenMenu] = useState<"" | "fields" | "sort" | "view" | "more">(""),
+    [collectionsOpen, setCollectionsOpen] = useState(
+      () => localStorage.collectionsOpen !== "false",
+    ),
+    [collapsedFolders, setCollapsedFolders] = useState<string[]>(() => {
+      try {
+        const v = JSON.parse(localStorage.collapsedFolders || "[]");
+        return Array.isArray(v) ? v : [];
+      } catch {
+        return [];
+      }
+    }),
+    [maintOpen, setMaintOpen] = useState(false),
+    [undoTrash, setUndoTrash] = useState<{ id: string; version: number } | null>(null),
     [fields, setFields] = useState(readFields),
-    [fieldPanel, showFields] = useState(false),
     [menu, toggle] = useState(false),
     [notice, say] = useState(""),
     [busy, wait] = useState(false),
     [checks, setChecks] = useState<Checks>({ running: false, items: [] }),
     [ready, loaded] = useState(false),
     [now, setNow] = useState(() => Date.now()),
-    [version, setVersion] = useState("0.6.1"),
+    [version, setVersion] = useState("0.6.2"),
     [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => {
     api("status")
@@ -248,15 +271,22 @@ function App() {
       })
       .catch(() => {});
   }, []);
+  useEffect(() => {
+    if (!openMenu) return;
+    const onClick = () => setOpenMenu("");
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenMenu("");
+    };
+    window.addEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("click", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [openMenu]);
   const visual = mode === "grid" || mode === "masonry",
     layoutClass =
-      mode === "grid"
-        ? "tiles"
-        : mode === "masonry"
-          ? "masonry"
-          : mode === "title"
-            ? "rows titles"
-            : "rows";
+      mode === "grid" ? "tiles" : mode === "masonry" ? "masonry" : "rows";
   const { folders, links } = data;
   const active = links.filter((b) => !b.trashed),
     tags = [...new Set(active.flatMap((b) => b.tags))].sort();
@@ -325,13 +355,34 @@ function App() {
   const found = new Set(hits);
   const maintenance =
     view === "checks" || view === "dupes" || view === "reminders";
-  const shown = maintenance ? [] : links.filter(
+  const shownBase = maintenance ? [] : links.filter(
     (b) =>
       matches(b, view) &&
       (view !== "archive" || stage === "all" || b.archive === stage) &&
       (!tag || b.tags.includes(tag)) &&
       (!q.trim() || found.has(b.id)),
   );
+  const shown = [...shownBase];
+  if (sort === "newest")
+    shown.sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
+  else if (sort === "oldest")
+    shown.sort((a, b) => Date.parse(a.created) - Date.parse(b.created));
+  else if (sort === "title")
+    shown.sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
+  else if (sort === "domain")
+    shown.sort((a, b) =>
+      new URL(a.url).hostname.localeCompare(new URL(b.url).hostname),
+    );
+  const trashCount = links.filter((b) => b.trashed).length;
+  const archivePending = active.filter(
+    (b) => b.archive === "queued" || b.archive === "failed",
+  ).length;
+  const maintAlertCount = dupes.size + checkHits.size + dueRemind.length;
+  const isMaintView =
+    view === "archive" || view === "dupes" || view === "checks" || view === "reminders";
+  const currentLayout = layouts.find(([v]) => v === mode) || layouts[0];
+  const CurrentLayoutIcon = currentLayout[1];
+  const currentSortLabel = sortOptions.find(([k]) => k === sort)?.[1] || "排序";
   async function refresh() {
     const [lib, ck] = await Promise.all([
       api("library"),
@@ -402,25 +453,62 @@ function App() {
     filter("");
     search("");
     say("");
+    setUndoTrash(null);
+    setOpenMenu("");
+    if (
+      id === "archive" ||
+      id === "dupes" ||
+      id === "checks" ||
+      id === "reminders"
+    )
+      setMaintOpen(true);
+  }
+  function toggleFolderCollapse(id: string) {
+    const next = collapsedFolders.includes(id)
+      ? collapsedFolders.filter((x) => x !== id)
+      : [...collapsedFolders, id];
+    setCollapsedFolders(next);
+    localStorage.collapsedFolders = JSON.stringify(next);
   }
   function tree(parent: string | null, depth = 0): React.ReactNode {
     return folders
       .filter((f) => f.parent === parent)
-      .map((f) => (
-        <React.Fragment key={f.id}>
-          <button
-            {...ops.folder(f)}
-            style={{ paddingLeft: 12 + depth * 16 }}
-            className={view === f.id ? "on" : ""}
-            onClick={() => go(f.id)}
-          >
-            <Folder />
-            <span className="truncate">{f.title}</span>
-            <small>{active.filter((b) => b.collection === f.id).length}</small>
-          </button>
-          {tree(f.id, depth + 1)}
-        </React.Fragment>
-      ));
+      .map((f) => {
+        const hasChildren = folders.some((x) => x.parent === f.id);
+        const closed = collapsedFolders.includes(f.id);
+        return (
+          <React.Fragment key={f.id}>
+            <div
+              className={"folder-row" + (view === f.id ? " on" : "")}
+              style={{ paddingLeft: 4 + depth * 16 }}
+            >
+              {hasChildren ? (
+                <button
+                  type="button"
+                  className="folder-toggle"
+                  aria-label={(closed ? "展开" : "折叠") + f.title}
+                  aria-expanded={!closed}
+                  onClick={() => toggleFolderCollapse(f.id)}
+                >
+                  {closed ? <ChevronRight /> : <ChevronDown />}
+                </button>
+              ) : (
+                <span className="folder-spacer" aria-hidden="true" />
+              )}
+              <button
+                {...ops.folder(f)}
+                className="folder-item"
+                onClick={() => go(f.id)}
+              >
+                <Folder />
+                <span className="truncate">{f.title}</span>
+                <small>{active.filter((b) => b.collection === f.id).length}</small>
+              </button>
+            </div>
+            {!closed && tree(f.id, depth + 1)}
+          </React.Fragment>
+        );
+      });
   }
   function path(f: Group): string {
     const p = folders.find((v) => v.id === f.parent);
@@ -441,10 +529,40 @@ function App() {
   });
   const info = notice && (
     <div className="notice" role="status">
-      {notice}
-      <button aria-label="关闭提示" onClick={() => say("")}>
-        <X />
-      </button>
+      <span>{notice}</span>
+      <div className="notice-actions">
+        {undoTrash && (
+          <button
+            type="button"
+            className="notice-undo"
+            disabled={busy}
+            onClick={() => {
+              const target = undoTrash;
+              run(async () => {
+                await api("restore", {
+                  id: target.id,
+                  version: target.version,
+                });
+                setUndoTrash(null);
+                await refresh();
+                say("已恢复书签");
+              });
+            }}
+          >
+            撤销
+          </button>
+        )}
+        <button
+          aria-label="关闭提示"
+          title="关闭提示"
+          onClick={() => {
+            say("");
+            setUndoTrash(null);
+          }}
+        >
+          <X />
+        </button>
+      </div>
     </div>
   );
   return (
@@ -452,19 +570,32 @@ function App() {
       {ops.overlays}
       {menu && <div className="veil" onClick={() => toggle(false)} />}
       <aside className={menu ? "show" : ""}>
-        {brand}
-        <div className="brand-ver">v{version}</div>
-        <nav>
-          {[
-            ["all", "全部书签", Library],
-            ["stars", "星标书签", Star],
-            ["archive", "网页归档", Archive],
-            ["dupes", "重复书签", Copy],
-            ["checks", "死链检查", HeartPulse],
-            ["reminders", "到期提醒", Bell],
-            ["none", "未分类", Inbox],
-            ["trash", "回收站", Trash2],
-          ].map(([v, t, I]: any) => (
+        <div className="brand" title={"CloudBookmark v" + version}>
+          <span>
+            <BrandMark size={26} />
+          </span>
+          CloudBookmark
+        </div>
+        <nav aria-label="书签导航">
+          {(
+            [
+              ["all", "全部书签", Library, active.length, true],
+              [
+                "stars",
+                "星标书签",
+                Star,
+                active.filter((b) => b.favorite).length,
+                false,
+              ],
+              [
+                "none",
+                "未分类",
+                Inbox,
+                active.filter((b) => !b.collection).length,
+                false,
+              ],
+            ] as const
+          ).map(([v, t, I, count, alwaysCount]) => (
             <button
               key={v}
               {...(v === "none" ? ops.unsorted : {})}
@@ -472,14 +603,29 @@ function App() {
               onClick={() => go(v)}
             >
               <I />
-              {t}
-              <small>{links.filter((b) => matches(b, v)).length}</small>
+              <span>{t}</span>
+              {(alwaysCount || count > 0) && <small>{count}</small>}
             </button>
           ))}
-          <h3>
-            合集
+          <div className="nav-group-row">
             <button
+              type="button"
+              className="nav-group-btn"
+              aria-expanded={collectionsOpen}
+              onClick={() => {
+                const next = !collectionsOpen;
+                setCollectionsOpen(next);
+                localStorage.collectionsOpen = String(next);
+              }}
+            >
+              {collectionsOpen ? <ChevronDown /> : <ChevronRight />}
+              <span>合集</span>
+            </button>
+            <button
+              type="button"
+              className="nav-group-add"
               title="新建合集"
+              aria-label="新建合集"
               onClick={() => {
                 toggle(false);
                 open({ kind: "folder" });
@@ -487,89 +633,112 @@ function App() {
             >
               <FolderPlus />
             </button>
-          </h3>
-          {tree(null)}
-          <h3>标签</h3>
-          <section>
-            {tags.map((t) => (
+          </div>
+          {collectionsOpen && tree(null)}
+          <button
+            type="button"
+            className="nav-group-btn"
+            aria-expanded={maintOpen || isMaintView}
+            onClick={() => setMaintOpen(!(maintOpen || isMaintView))}
+          >
+            {maintOpen || isMaintView ? <ChevronDown /> : <ChevronRight />}
+            <span>维护</span>
+            {!(maintOpen || isMaintView) && maintAlertCount > 0 && (
+              <span className={"nav-badge" + (dueRemind.length > 0 ? " due" : "")}>
+                {maintAlertCount}
+              </span>
+            )}
+          </button>
+          {(maintOpen || isMaintView) && (
+            <div className="nav-sub">
               <button
-                className={tag === t ? "on" : ""}
-                key={t}
-                onClick={() => {
-                  go("all");
-                  filter(tag === t ? "" : t);
-                }}
+                className={view === "archive" ? "on" : ""}
+                onClick={() => go("archive")}
               >
-                # {t}
+                <Archive />
+                <span>网页归档</span>
+                {archivePending > 0 && <small>{archivePending}</small>}
               </button>
-            ))}
-            {!tags.length && <small>保存书签时可添加标签</small>}
-          </section>
+              <button
+                className={view === "dupes" ? "on" : ""}
+                onClick={() => go("dupes")}
+              >
+                <Copy />
+                <span>重复书签</span>
+                {dupes.size > 0 && <span className="nav-badge">{dupes.size}</span>}
+              </button>
+              <button
+                className={view === "checks" ? "on" : ""}
+                onClick={() => go("checks")}
+              >
+                <HeartPulse />
+                <span>死链检查</span>
+                {checkHits.size > 0 && (
+                  <span className="nav-badge">{checkHits.size}</span>
+                )}
+              </button>
+              <button
+                className={view === "reminders" ? "on" : ""}
+                onClick={() => go("reminders")}
+              >
+                <Bell />
+                <span>到期提醒</span>
+                {remindAll.length > 0 && (
+                  <span
+                    className={
+                      "nav-badge" + (dueRemind.length > 0 ? " due" : "")
+                    }
+                  >
+                    {remindAll.length}
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
+          {tags.length > 0 && (
+            <>
+              <h3>标签</h3>
+              <section>
+                {tags.map((t) => (
+                  <button
+                    className={tag === t ? "on" : ""}
+                    key={t}
+                    onClick={() => {
+                      go("all");
+                      filter(tag === t ? "" : t);
+                    }}
+                  >
+                    # {t}
+                  </button>
+                ))}
+              </section>
+            </>
+          )}
         </nav>
-        <button
-          onClick={() => {
-            toggle(false);
-            tools("backup");
-          }}
-        >
-          <Database />
-          备份与恢复
-        </button>
+        <div className="aside-bottom-nav">
+          <button
+            className={"aside-trash" + (view === "trash" ? " on" : "")}
+            onClick={() => go("trash")}
+          >
+            <Trash2 />
+            <span>回收站</span>
+            {trashCount > 0 && <small>{trashCount}</small>}
+          </button>
+        </div>
         <footer>
           <button
-            title="导入 HTML"
-            disabled={busy}
-            onClick={() => document.getElementById("file")?.click()}
-          >
-            <Upload />
-            导入
-          </button>
-          <input
-            hidden
-            id="file"
-            type="file"
-            accept=".html,.htm"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file && confirm("将文件中的书签追加到当前书签库？"))
-                run(async () => {
-                  const r = await api("import", { html: await file.text() });
-                  await refresh();
-                  go("all");
-                  say(
-                    "已导入 " +
-                      r.count +
-                      " 条，跳过 " +
-                      r.skipped +
-                      " 条无效链接",
-                  );
-                });
+            title="设置与数据管理"
+            onClick={() => {
+              toggle(false);
+              setSettingsOpen(true);
             }}
-          />
-          <button
-            title="导出 HTML"
-            onClick={() =>
-              run(async () => {
-                const a = document.createElement("a");
-                a.href = URL.createObjectURL(await api("export"));
-                a.download = "CloudBookmark.html";
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-              })
-            }
-          >
-            <Download />
-            导出
-          </button>
-          <button
-            title="设置"
-            onClick={() => setSettingsOpen(true)}
           >
             <Settings />
+            <span>设置</span>
           </button>
           <button
             title="退出登录"
+            aria-label="退出登录"
             onClick={() =>
               run(async () => {
                 await api("logout", {});
@@ -583,7 +752,12 @@ function App() {
       </aside>
       <main>
         <header>
-          <button className="mobile" title="导航" onClick={() => toggle(true)}>
+          <button
+            className="mobile"
+            title="导航"
+            aria-label="导航"
+            onClick={() => toggle(true)}
+          >
             <Menu />
           </button>
           <div className="search">
@@ -618,6 +792,7 @@ function App() {
             {group && (
               <button
                 title="编辑合集"
+                aria-label="编辑合集"
                 onClick={() => open({ kind: "folder", item: group })}
               >
                 <Pencil />
@@ -633,119 +808,208 @@ function App() {
                     : shown.length}{" "}
               条
             </small>
-            <button
-              title="刷新"
-              style={{ marginLeft: "auto" }}
-              onClick={() => run(refresh)}
-            >
-              <RefreshCw />
-            </button>
-            {visual && !maintenance && (
-              <button
-                aria-pressed={covers}
-                title={covers ? "隐藏外部封面" : "显示外部封面"}
-                onClick={() => {
-                  if (
-                    !covers &&
-                    !confirm(
-                      "将从书签提供的 HTTPS 图片地址加载封面，图片服务器会收到请求。是否启用？",
-                    )
-                  )
-                    return;
-                  showCovers(!covers);
-                  localStorage.covers = covers ? "off" : "on";
-                }}
-              >
-                <Picture />
-              </button>
-            )}
-            {!maintenance && (
-              <button
-                title="显示字段"
-                aria-pressed={fieldPanel}
-                className={fieldPanel ? "chosen" : ""}
-                onClick={() => showFields(!fieldPanel)}
-              >
-                <SlidersHorizontal />
-              </button>
-            )}
-            {!maintenance && ops.trigger}
-            {!maintenance && (
-            <div className="switch" role="group" aria-label="布局">
-              {layouts.map(([value, I, label]) => (
-                <button
-                  key={value}
-                  title={label}
-                  aria-pressed={mode === value}
-                  className={mode === value ? "chosen" : ""}
-                  onClick={() => {
-                    layout(value);
-                    localStorage.layout = value;
-                  }}
-                >
-                  <I />
-                </button>
-              ))}
-            </div>
-            )}
-            <div className="switch" role="group" aria-label="主题">
-              {(
-                [
-                  ["light", Sun, "浅色主题"],
-                  ["dark", Moon, "深色主题"],
-                  ["system", Monitor, "跟随系统"],
-                ] as const
-              ).map(([value, I, label]) => (
-                <button
-                  key={value}
-                  title={label}
-                  aria-pressed={theme === value}
-                  className={theme === value ? "chosen" : ""}
-                  onClick={() => setTheme(value)}
-                >
-                  <I />
-                </button>
-              ))}
-            </div>
-          </div>
-          {fieldPanel && (
-            <dialog
-              className="fields"
-              aria-label="显示字段"
-              ref={(el) => {
-                if (el && !el.open) el.showModal();
-              }}
-              onCancel={() => showFields(false)}
-            >
-              <div className="bar">
-                <h2>显示字段</h2>
+            <div className="toolbar-actions">
+              {!maintenance ? (
+                <>
+                  <div className="menu-wrap">
+                    <button
+                      type="button"
+                      title="显示字段"
+                      aria-label="显示字段"
+                      aria-haspopup="menu"
+                      aria-expanded={openMenu === "fields"}
+                      className={"toolbar-btn" + (openMenu === "fields" ? " chosen" : "")}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenu(openMenu === "fields" ? "" : "fields");
+                      }}
+                    >
+                      <SlidersHorizontal />
+                      <span>筛选</span>
+                      <ChevronDown size={14} />
+                    </button>
+                    {openMenu === "fields" && (
+                      <div
+                        className="dropdown-menu fields-menu"
+                        role="menu"
+                        aria-label="显示字段"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {fieldsList.map(([key, label]) => (
+                          <label key={key}>
+                            <input
+                              type="checkbox"
+                              checked={fields[key]}
+                              onChange={() => {
+                                const next = { ...fields, [key]: !fields[key] };
+                                setFields(next);
+                                localStorage.fields = JSON.stringify(next);
+                              }}
+                            />
+                            <span>{label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="menu-wrap">
+                    <button
+                      type="button"
+                      className="toolbar-btn"
+                      title="排序方式"
+                      aria-haspopup="menu"
+                      aria-expanded={openMenu === "sort"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenu(openMenu === "sort" ? "" : "sort");
+                      }}
+                    >
+                      <ArrowDownWideNarrow />
+                      <span>{sort === "default" ? "排序" : currentSortLabel}</span>
+                      <ChevronDown size={14} />
+                    </button>
+                    {openMenu === "sort" && (
+                      <div className="dropdown-menu" role="menu" aria-label="排序方式">
+                        {sortOptions.map(([key, label]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={sort === key}
+                            onClick={() => {
+                              setSort(key);
+                              localStorage.sort = key;
+                              setOpenMenu("");
+                            }}
+                          >
+                            <span>{label}</span>
+                            {sort === key && <Check size={15} className="check-mark" />}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="menu-wrap">
+                    <button
+                      type="button"
+                      className="toolbar-btn"
+                      title="切换视图"
+                      aria-haspopup="menu"
+                      aria-expanded={openMenu === "view"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenu(openMenu === "view" ? "" : "view");
+                      }}
+                    >
+                      <CurrentLayoutIcon />
+                      <span>{currentLayout[3]}</span>
+                      <ChevronDown size={14} />
+                    </button>
+                    {openMenu === "view" && (
+                      <div className="dropdown-menu" role="menu" aria-label="布局视图">
+                        {layouts.map(([value, I, label]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={mode === value}
+                            onClick={() => {
+                              layout(value);
+                              localStorage.layout = value;
+                              setOpenMenu("");
+                            }}
+                          >
+                            <I size={16} />
+                            <span>{label}</span>
+                            {mode === value && <Check size={15} className="check-mark" />}
+                          </button>
+                        ))}
+                        {visual && (
+                          <>
+                            <div className="dropdown-sep" />
+                            <button
+                              type="button"
+                              role="menuitemcheckbox"
+                              aria-checked={covers}
+                              onClick={() => {
+                                if (
+                                  !covers &&
+                                  !confirm(
+                                    "将从书签提供的 HTTPS 图片地址加载封面，图片服务器会收到请求。是否启用？",
+                                  )
+                                )
+                                  return;
+                                showCovers(!covers);
+                                localStorage.covers = covers ? "off" : "on";
+                                setOpenMenu("");
+                              }}
+                            >
+                              <Picture size={16} />
+                              <span>{covers ? "隐藏外部封面" : "显示外部封面"}</span>
+                              {covers && <Check size={15} className="check-mark" />}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <div className="menu-wrap">
+                    <button
+                      type="button"
+                      className="toolbar-btn"
+                      title="更多操作"
+                      aria-label="更多操作"
+                      aria-haspopup="menu"
+                      aria-expanded={openMenu === "more"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenu(openMenu === "more" ? "" : "more");
+                      }}
+                    >
+                      <MoreHorizontal />
+                    </button>
+                    {openMenu === "more" && (
+                      <div className="dropdown-menu" role="menu" aria-label="更多操作">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOpenMenu("");
+                            run(refresh);
+                          }}
+                        >
+                          <RefreshCw size={16} />
+                          <span>刷新书签库</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOpenMenu("");
+                            ops.toggleMode();
+                          }}
+                        >
+                          <CheckSquare size={16} />
+                          <span>{ops.mode ? "退出多选" : "多选书签"}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : (
                 <button
                   type="button"
-                  title="关闭"
-                  onClick={() => showFields(false)}
+                  className="toolbar-btn"
+                  title="刷新"
+                  aria-label="刷新"
+                  onClick={() => run(refresh)}
                 >
-                  <X />
+                  <RefreshCw />
+                  <span>刷新</span>
                 </button>
-              </div>
-              <p>标题始终显示，标题视图只显示标题与操作。偏好只保存在当前浏览器。</p>
-              <div className="field-list">
-                {fieldsList.map(([key, label]) => (
-                  <label key={key}>
-                    <input
-                      type="checkbox"
-                      checked={fields[key]}
-                      onChange={() => {
-                        const next = { ...fields, [key]: !fields[key] };
-                        setFields(next);
-                        localStorage.fields = JSON.stringify(next);
-                      }}
-                    />
-                    {label}
-                  </label>
-                ))}
-              </div>
-            </dialog>
-          )}
+              )}
+            </div>
+          </div>
           {tag && (
             <button className="on" onClick={() => filter("")}>
               # {tag}
@@ -814,9 +1078,7 @@ function App() {
               return (
                 <div key={b.id} className="entry" {...ops.entry(b)}>
                   {ops.check(b)}
-                  {mode !== "title" && (
-                    <SiteIcon key={b.url + (b.icon || "")} link={b} />
-                  )}
+                  <SiteIcon key={b.url + (b.icon || "")} link={b} />
                   {visual && covers && (
                     <RemoteCover key={b.cover} src={b.cover} />
                   )}
@@ -827,77 +1089,97 @@ function App() {
                       rel="noreferrer"
                       draggable={false}
                       href={b.url}
-                      title={b.url}
+                      title={b.title + "\n" + b.url}
                     >
                       {b.title}
                     </a>
-                    {mode !== "title" && (
-                      <>
-                        {(fields.domain || fields.time || folder) && (
-                          <div className="meta">
-                            {fields.domain && (
-                              <span className="truncate">{domain}</span>
-                            )}
-                            {folder && (
-                              <>
-                                <ChevronRight size={12} />
-                                <span className="truncate">{folder.title}</span>
-                              </>
-                            )}
-                            {fields.time && (
-                              <time>{new Date(b.created).toLocaleDateString()}</time>
-                            )}
-                          </div>
+                    {(fields.domain || fields.time || folder || (!visual && fields.tags && b.tags.length > 0)) && (
+                      <div className="meta">
+                        {fields.domain && (
+                          <span className="truncate">{domain}</span>
                         )}
-                        {b.remind_at && (
-                          <span
-                            className={
-                              "remind-chip" +
-                              (Date.parse(b.remind_at) <= now ? " due" : "")
-                            }
-                            title={
-                              "提醒时间 " +
-                              new Date(b.remind_at).toLocaleString()
-                            }
-                          >
-                            <Bell size={12} />
-                            {new Date(b.remind_at).toLocaleDateString()}
+                        {folder && (
+                          <>
+                            <ChevronRight size={12} />
+                            <span className="truncate">{folder.title}</span>
+                          </>
+                        )}
+                        {fields.time && (
+                          <>
+                            {(fields.domain || folder) && (
+                              <span className="meta-sep" aria-hidden="true">·</span>
+                            )}
+                            <time>{new Date(b.created).toLocaleDateString("zh-CN")}</time>
+                          </>
+                        )}
+                        {!visual && fields.tags && b.tags.length > 0 && (
+                          <span className="meta-tags">
+                            {b.tags.map((t) => (
+                              <button
+                                key={t}
+                                type="button"
+                                className="tag"
+                                onClick={() => filter(tag === t ? "" : t)}
+                              >
+                                #{t}
+                              </button>
+                            ))}
                           </span>
                         )}
-                        {fields.summary && b.summary && (
-                          <p className="line-clamp-2 summary">{b.summary}</p>
-                        )}
-                        {view === "archive" && b.archive && (
+                      </div>
+                    )}
+                    {b.remind_at && (
+                      <span
+                        className={
+                          "remind-chip" +
+                          (Date.parse(b.remind_at) <= now ? " due" : "")
+                        }
+                        title={
+                          "提醒时间 " +
+                          new Date(b.remind_at).toLocaleString()
+                        }
+                      >
+                        <Bell size={12} />
+                        {new Date(b.remind_at).toLocaleDateString()}
+                      </span>
+                    )}
+                    {fields.summary && b.summary && (
+                      <p className="line-clamp-2 summary">{b.summary}</p>
+                    )}
+                    {view === "archive" && b.archive && (
+                      <button
+                        className={"doc-state " + b.archive}
+                        onClick={() => tools(b)}
+                      >
+                        {b.archive === "failed"
+                          ? failureText(b.archive_error)
+                          : archiveNames[b.archive]}{" "}
+                        · 查看详情
+                      </button>
+                    )}
+                    {fields.note && b.note && (
+                      <p className="line-clamp-2">{b.note}</p>
+                    )}
+                    {visual && fields.tags && b.tags.length > 0 && (
+                      <div className="meta-tags">
+                        {b.tags.map((t) => (
                           <button
-                            className={"doc-state " + b.archive}
-                            onClick={() => tools(b)}
+                            key={t}
+                            type="button"
+                            className="tag"
+                            onClick={() => filter(tag === t ? "" : t)}
                           >
-                            {b.archive === "failed"
-                              ? failureText(b.archive_error)
-                              : archiveNames[b.archive]}{" "}
-                            · 查看详情
+                            #{t}
                           </button>
-                        )}
-                        {fields.note && b.note && (
-                          <p className="line-clamp-2">{b.note}</p>
-                        )}
-                        {fields.tags &&
-                          b.tags.map((t) => (
-                            <button
-                              key={t}
-                              className="tag"
-                              onClick={() => filter(tag === t ? "" : t)}
-                            >
-                              #{t}
-                            </button>
-                          ))}
-                      </>
+                        ))}
+                      </div>
                     )}
                   </div>
                   <div className="actions">
                     {!b.trashed && (
                       <button
                         title={b.favorite ? "取消星标" : "添加星标"}
+                        aria-label={b.favorite ? "取消星标" : "添加星标"}
                         className={b.favorite ? "starred" : ""}
                         disabled={busy}
                         aria-pressed={!!b.favorite}
@@ -915,12 +1197,17 @@ function App() {
                         <Star fill={b.favorite ? "currentColor" : "none"} />
                       </button>
                     )}
-                    <button title="归档与附件" onClick={() => tools(b)}>
+                    <button
+                      title="归档与附件"
+                      aria-label="归档与附件"
+                      onClick={() => tools(b)}
+                    >
                       <BookOpen />
                     </button>
                     {!b.trashed && (
                       <button
                         title="编辑书签"
+                        aria-label="编辑书签"
                         onClick={() => open({ kind: "link", item: b })}
                       >
                         <Pencil />
@@ -928,7 +1215,9 @@ function App() {
                     )}
                     <button
                       disabled={busy}
+                      className={!b.trashed ? "trash-btn" : ""}
                       title={b.trashed ? "恢复" : "移至回收站"}
+                      aria-label={b.trashed ? "恢复" : "移至回收站"}
                       onClick={() =>
                         run(async () => {
                           await api(b.trashed ? "restore" : "trash", {
@@ -936,6 +1225,13 @@ function App() {
                             version: b.version,
                           });
                           await refresh();
+                          if (!b.trashed) {
+                            setUndoTrash({ id: b.id, version: b.version + 1 });
+                            say("已移至回收站");
+                          } else {
+                            setUndoTrash(null);
+                            say("已恢复书签");
+                          }
                         })
                       }
                     >
@@ -1130,6 +1426,8 @@ function App() {
         <SettingsDialog
           api={api}
           version={version}
+          theme={theme}
+          onThemeChange={setTheme}
           onClose={() => setSettingsOpen(false)}
           onChanged={refresh}
           onOpenBackup={() => tools("backup")}

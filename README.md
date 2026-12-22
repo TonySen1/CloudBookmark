@@ -2,18 +2,18 @@
 
 中文 | [English](README.en.md)
 
-自托管的单用户中文书签库（**v0.6.1**），支持全文归档、网页划线批注、实时备份与灾备恢复、TOTP 两步验证，以及 Chrome / Edge 扩展。
+自托管的单用户中文书签库（**v0.6.2**），支持全文归档、网页划线批注、实时备份与灾备恢复、TOTP 两步验证，以及 Chrome / Edge 扩展。
 
 架构设计见 [ARCHITECTURE.md](ARCHITECTURE.md) · NAS 部署见 [docs/nas-deploy.md](docs/nas-deploy.md) · 反代模板见 [infra/README.md](infra/README.md)
 
 ## 核心功能
 
 - **书签管理**：嵌套合集、标签、多选批量操作、拖拽排序与移动、右键菜单、回收站、重复合并、手动死链检查、到期提醒。
-- **视图与主题**：列表 / 网格 / 标题 / 瀑布流四视图，字段显示偏好，浅色 / 深色 / 跟随系统三态主题。
+- **视图与主题**：列表 / 网格 / 分栏三视图，下拉字段筛选与排序，浅色 / 深色 / 跟随系统三态主题（统一墨绿深青配色）。
 - **归档与检索**：离线正文提取与 PDF 文本检索（PostgreSQL + `pg_trgm`）、附件上传（≤ 23 MiB，支持 PDF / 图片 / MP4 / MP3）。
 - **高亮与批注**：归档正文与原网页四色高亮、文字批注、上下文锚点自动重定位与手工重绑定。
 - **安全与备份**：单管理员初始化（Argon2id + JWT）、TOTP 两步验证、双栏设置中心（账户 / 导入 / 备份 / 2FA）、独立 Worker 实时双格式快照与空库灾备恢复。
-- **浏览器扩展（MV3）**：快速保存、窗口批量收藏、侧栏批注、地址栏 `cb` 搜索、IndexedDB 离线队列、已收藏小绿点、独立标签页与弹窗内嵌设置。
+- **浏览器扩展（MV3）**：一键直接收藏、窗口批量收藏、行内星标与撤销删除、可折叠侧栏与合集、搜索范围切换、侧栏批注、地址栏 `cb` 搜索、IndexedDB 离线队列、独立标签页与弹窗内嵌设置。
 
 ## 快速部署（Docker / GHCR & Docker Hub）
 
@@ -21,15 +21,15 @@
 
 ```text
 # GHCR（推荐）
-ghcr.io/tonysen1/cloudbookmark:0.6.1
+ghcr.io/tonysen1/cloudbookmark:0.6.2
 ghcr.io/tonysen1/cloudbookmark:latest
 
 # Docker Hub
-notfazess/cloudbookmark:0.6.1
+notfazess/cloudbookmark:0.6.2
 notfazess/cloudbookmark:latest
 ```
 
-1. 从 [GitHub Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.1) 下载 `docker-compose.release.yml` 和 `default.env.example`。
+1. 从 [GitHub Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.2) 下载 `docker-compose.release.yml` 和 `default.env.example`。
 2. 将 `default.env.example` 重命名为 `.env`，分别用两次 `openssl rand -hex 32` 填写 `DB_PASSWORD` 和 `JWT_SECRET`；若经反向代理域名访问，填写 `PUBLIC_HOST`。
 3. 启动服务：
 
@@ -53,7 +53,7 @@ docker compose up -d --build --wait
 
 ## 安装浏览器扩展（Chrome / Edge）
 
-1. 从 [Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.1) 下载并解压 `cloudbookmark-0.6.1-chrome.zip`（或源码构建后使用 `apps/extension/.output/chrome-mv3`）。
+1. 从 [Releases](https://github.com/TonySen1/CloudBookmark/releases/tag/v0.6.2) 下载并解压 `cloudbookmark-0.6.2-chrome.zip`（或源码构建后使用 `apps/extension/.output/chrome-mv3`）。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，开启「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择解压目录。
 
