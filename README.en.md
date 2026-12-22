@@ -2,6 +2,15 @@
 
 [中文](README.md) | English
 
+<p align="center">
+  <a href="https://github.com/TonySen1/CloudBookmark/stargazers"><img src="https://img.shields.io/github/stars/TonySen1/CloudBookmark?style=flat&cacheSeconds=1800&label=Stars&color=cfffcf&labelColor=15181e" alt="Stars"></a>
+  <a href="https://github.com/TonySen1/CloudBookmark/pulls?q=is%3Amerged"><img src="https://img.shields.io/github/issues-search?query=repo%3ATonySen1%2FCloudBookmark%20is%3Apr%20is%3Amerged&style=flat&cacheSeconds=1800&label=Merged%20PRs&color=cfffcf&labelColor=15181e" alt="Merged PRs"></a>
+  <a href="https://github.com/TonySen1/CloudBookmark/network/members"><img src="https://img.shields.io/github/forks/TonySen1/CloudBookmark?style=flat&cacheSeconds=1800&label=Forks&color=cfffcf&labelColor=15181e" alt="Forks"></a>
+  <a href="https://github.com/TonySen1/CloudBookmark/graphs/contributors"><img src="https://img.shields.io/github/contributors/TonySen1/CloudBookmark?style=flat&cacheSeconds=1800&label=Contributors&color=cfffcf&labelColor=15181e" alt="Contributors"></a>
+  <a href="https://github.com/TonySen1/CloudBookmark/releases"><img src="https://img.shields.io/github/downloads/TonySen1/CloudBookmark/total?style=flat&cacheSeconds=1800&label=Downloads&color=cfffcf&labelColor=15181e" alt="Downloads"></a>
+  <a href="https://hub.docker.com/r/notfazess/cloudbookmark"><img src="https://img.shields.io/docker/pulls/notfazess/cloudbookmark?style=flat&cacheSeconds=1800&label=Docker%20Pulls&color=cfffcf&labelColor=15181e" alt="Docker Pulls"></a>
+</p>
+
 A self-hosted, single-user bookmark manager (**v0.6.2**) with full-text archiving, web page highlights and annotations, real-time backup & disaster recovery, TOTP 2FA, and a Chrome / Edge MV3 extension.
 
 Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · NAS Deployment: [docs/nas-deploy.md](docs/nas-deploy.md) · Reverse Proxy Templates: [infra/README.md](infra/README.md)

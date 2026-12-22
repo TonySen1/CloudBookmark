@@ -2,6 +2,15 @@
 
 中文 | [English](README.en.md)
 
+<p align="center">
+  <a href="https://github.com/TonySen1/CloudBookmark/stargazers"><img src="https://img.shields.io/github/stars/TonySen1/CloudBookmark?style=flat&cacheSeconds=1800&label=Stars&color=cfffcf&labelColor=15181e" alt="Stars"></a>
+  <a href="https://github.com/TonySen1/CloudBookmark/pulls?q=is%3Amerged"><img src="https://img.shields.io/github/issues-search?query=repo%3ATonySen1%2FCloudBookmark%20is%3Apr%20is%3Amerged&style=flat&cacheSeconds=1800&label=Merged%20PRs&color=cfffcf&labelColor=15181e" alt="Merged PRs"></a>
+  <a href="https://github.com/TonySen1/CloudBookmark/network/members"><img src="https://img.shields.io/github/forks/TonySen1/CloudBookmark?style=flat&cacheSeconds=1800&label=Forks&color=cfffcf&labelColor=15181e" alt="Forks"></a>
+  <a href="https://github.com/TonySen1/CloudBookmark/graphs/contributors"><img src="https://img.shields.io/github/contributors/TonySen1/CloudBookmark?style=flat&cacheSeconds=1800&label=Contributors&color=cfffcf&labelColor=15181e" alt="Contributors"></a>
+  <a href="https://github.com/TonySen1/CloudBookmark/releases"><img src="https://img.shields.io/github/downloads/TonySen1/CloudBookmark/total?style=flat&cacheSeconds=1800&label=Downloads&color=cfffcf&labelColor=15181e" alt="Downloads"></a>
+  <a href="https://hub.docker.com/r/notfazess/cloudbookmark"><img src="https://img.shields.io/docker/pulls/notfazess/cloudbookmark?style=flat&cacheSeconds=1800&label=Docker%20Pulls&color=cfffcf&labelColor=15181e" alt="Docker Pulls"></a>
+</p>
+
 自托管的单用户中文书签库（**v0.6.2**），支持全文归档、网页划线批注、实时备份与灾备恢复、TOTP 两步验证，以及 Chrome / Edge 扩展。
 
 架构设计见 [ARCHITECTURE.md](ARCHITECTURE.md) · NAS 部署见 [docs/nas-deploy.md](docs/nas-deploy.md) · 反代模板见 [infra/README.md](infra/README.md)
