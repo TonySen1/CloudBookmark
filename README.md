@@ -19,6 +19,18 @@
 
 </div>
 
+## 界面预览
+
+<p align="center">
+  <img src="docs/images/web-preview.png" alt="CloudBookmark 网页端视图" width="100%">
+</p>
+<p align="center"><sub>网页端视图（深色墨绿主题 · 列表模式）</sub></p>
+
+<p align="center">
+  <img src="docs/images/extension-preview.png" alt="CloudBookmark 浏览器扩展弹窗视图" width="640">
+</p>
+<p align="center"><sub>Chrome / Edge 扩展弹窗视图（支持一键收藏与侧栏折叠）</sub></p>
+
 ## 核心功能
 
 - **书签管理**：嵌套合集、标签、多选批量操作、拖拽排序与移动、右键菜单、回收站、重复合并、手动死链检查、到期提醒。

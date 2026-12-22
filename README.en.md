@@ -19,6 +19,18 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · NAS Deployment: [docs/nas-de
 
 </div>
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/web-preview.png" alt="CloudBookmark Web UI" width="100%">
+</p>
+<p align="center"><sub>Web UI (Dark Teal Theme · List View)</sub></p>
+
+<p align="center">
+  <img src="docs/images/extension-preview.png" alt="CloudBookmark Browser Extension Popup" width="640">
+</p>
+<p align="center"><sub>Chrome / Edge Extension Popup (One-Click Save & Collapsible Sidebar)</sub></p>
+
 ## Features
 
 - **Bookmark Management**: Nested collections, tags, multi-select bulk actions, drag-and-drop sorting and moving, context menus, trash, duplicate merging, manual dead-link checks, and due reminders.
