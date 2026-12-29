@@ -1,0 +1,20 @@
+.cb-offline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--accent-soft, #193638);
+  color: var(--accent-text, #8ee6d8);
+  padding: 5px 12px;
+  font-size: 12px;
+}
+.cb-offline button {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+  min-height: 26px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

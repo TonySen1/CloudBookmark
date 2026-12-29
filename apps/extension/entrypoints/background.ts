@@ -1,23 +1,15 @@
 import { defineBackground } from "wxt/utils/define-background";
-import { client, type Tokens } from "../../../packages/domain/client";
-import {
-  accountKey,
-  enqueueOp,
-  flushQueue,
-  listOps,
-} from "../lib/queue";
-
-type AuthState = {
-  base: string;
-  auth: Tokens | null;
-  username: string;
-};
+import { NetworkError } from "../../../packages/domain/client";
+import { canonicalUrl } from "../../../packages/domain/url";
+import { accountKey, project } from "../lib/queue";
+import { localState } from "../lib/cache";
+import { stored, session as getAuthState, extensionClient as makeApi, keyOf } from "../lib/session";
+import { configureSync, periodic, sync, clearCache, writeBookmark, manageQueue } from "../lib/sync";
 
 type CachedLink = {
   title: string;
   url: string;
   tags: string[];
-  trashed?: string | null;
 };
 
 function escapeXml(s: string) {
@@ -31,25 +23,6 @@ function escapeXml(s: string) {
 
 function isHttpUrl(url?: string): url is string {
   return !!url && /^https?:\/\//i.test(url);
-}
-
-async function getAuthState(): Promise<AuthState> {
-  const data = (await chrome.storage.local.get([
-    "base",
-    "auth",
-    "username",
-  ])) as Partial<AuthState>;
-  return {
-    base: (data.base || "http://127.0.0.1:13789").replace(/\/$/, ""),
-    auth: data.auth || null,
-    username: data.username || "",
-  };
-}
-
-function makeApi(state: AuthState) {
-  return client(state.base, state.auth, (t) => {
-    void chrome.storage.local.set({ auth: t });
-  });
 }
 
 async function openSidePanelForTab(tab?: chrome.tabs.Tab) {
@@ -69,18 +42,16 @@ async function openSidePanelForTab(tab?: chrome.tabs.Tab) {
   });
 }
 
-async function runFlush() {
+async function runFlush(onlyQueue = false) {
   const state = await getAuthState();
-  if (!state.auth || !state.username) {
-    return { sent: 0, ops: await listOps(accountKey(state.base, state.username)) };
-  }
-  return flushQueue(state.base, state.auth, state.username, (t) => {
-    void chrome.storage.local.set({ auth: t });
-  });
+  if (!state.auth || !state.username) return;
+  const acct = keyOf(state);
+  await sync(acct, { onlyPending: onlyQueue });
 }
 
 export default defineBackground(() => {
   chrome.runtime.onInstalled.addListener(() => {
+    void configureSync();
     chrome.contextMenus.removeAll(() => {
       for (const [id, title, context] of [
         ["page", "收藏此网页", "page"],
@@ -152,12 +123,11 @@ export default defineBackground(() => {
   // Omnibox "cb" quick search against local cached library metadata.
   chrome.omnibox?.onInputChanged?.addListener((text, suggest) => {
     void (async () => {
-      const { libraryCache } = (await chrome.storage.local.get(
-        "libraryCache",
-      )) as { libraryCache?: { links?: CachedLink[] } };
+      const { libraryCache, base, username, auth } = await stored("libraryCache", "base", "username", "auth");
+      if (!auth || !base || !username || libraryCache?.accountKey !== accountKey(base, username)) return suggest([]);
       const q = text.trim().toLowerCase();
       const words = q ? q.split(/\s+/) : [];
-      const links = (libraryCache?.links || []).filter((b) => !b.trashed);
+      const links: CachedLink[] = libraryCache.links;
       const matches = links
         .filter((b) =>
           words.every((w) =>
@@ -200,14 +170,25 @@ export default defineBackground(() => {
     })();
   });
 
-  // Periodic offline queue flush & startup resume.
-  chrome.alarms?.onAlarm?.addListener((alarm) => {
-    if (alarm.name === "cb-queue-flush") {
-      void runFlush();
-    }
+  chrome.alarms.onAlarm.addListener(({ name }) => {
+    if (name === "cb-queue-flush") void runFlush(true).catch(() => {});
+    if (name === periodic) void runFlush().catch(() => {});
   });
-  chrome.runtime.onStartup?.addListener(() => {
-    void runFlush();
+  chrome.runtime.onStartup.addListener(() => {
+    void configureSync().then((enabled) => runFlush(!enabled)).catch(() => {});
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    if (changes.backgroundSync) void configureSync();
+    if (changes.base || changes.username || (changes.auth && !changes.auth.newValue)) {
+      void getAuthState().then(async (active) => {
+        const base = changes.base ? changes.base.oldValue : active.base;
+        const username = changes.username ? changes.username.oldValue : active.username;
+        if (typeof username !== "string" || typeof base !== "string" || !username) return;
+        const previous = accountKey(base, username);
+        if (keyOf(active) !== previous || !active.auth) await clearCache(previous);
+      });
+    }
   });
 
   // Auto-inject highlighter ONLY on explicitly authorized origins.
@@ -243,6 +224,10 @@ export default defineBackground(() => {
       const state = await getAuthState();
       const acct = accountKey(state.base, state.username);
       try {
+        if (/^cb:(queue-|cache-|bookmark-write)/.test(msg.type)) {
+          if (!_sender.url?.startsWith(chrome.runtime.getURL("")) || !state.auth || (msg.accountKey && acct !== msg.accountKey))
+            throw Error("请重新登录");
+        }
         switch (msg.type) {
           case "cb:page-lookup": {
             if (!state.auth) {
@@ -250,7 +235,12 @@ export default defineBackground(() => {
               return;
             }
             const api = makeApi(state);
-            const data = await api("lookup", { url: msg.url });
+            const data = await api("lookup", { url: msg.url }).catch(async (error) => {
+              if (!(error instanceof NetworkError)) throw error;
+              const key = canonicalUrl(msg.url);
+              const item = project(await localState(acct)).links.find((l) => !l.trashed && key && canonicalUrl(l.url) === key);
+              return { item, highlights: [] };
+            });
             sendResponse({
               ok: true,
               authed: true,
@@ -306,13 +296,8 @@ export default defineBackground(() => {
                 annotationId,
               });
             } catch (e: any) {
-              if (!e?.status) {
-                await enqueueOp({
-                  accountKey: acct,
-                  path: "bookmarks",
-                  body: { url, title, tags: [], note: note ? `摘录：${anchor.exact}\n批注：${note}` : `摘录：${anchor.exact}` },
-                });
-                chrome.alarms?.create("cb-queue-flush", { delayInMinutes: 1 });
+              if (e instanceof NetworkError) {
+                await writeBookmark(acct, "bookmarks", { url, title, tags: [], note: "摘录：" + anchor.exact + (note ? "\n批注：" + note : "") });
                 sendResponse({ ok: true, queued: true });
                 return;
               }
@@ -372,16 +357,24 @@ export default defineBackground(() => {
             sendResponse({ ok: true });
             return;
           }
-          case "cb:queue-list": {
-            const ops = await listOps(acct);
-            sendResponse({ ok: true, ops });
+          case "cb:bookmark-write":
+            sendResponse({ ok: true, id: await writeBookmark(acct, msg.path, msg.body) });
             return;
-          }
-          case "cb:queue-flush": {
-            const res = await runFlush();
-            sendResponse({ ok: true, ...res });
+          case "cb:cache-clear":
+            await clearCache(acct);
+            sendResponse({ ok: true });
             return;
-          }
+          case "cb:queue-list":
+            sendResponse({ ok: true, ops: (await localState(acct, undefined, "skip")).ops });
+            return;
+          case "cb:queue-remove":
+          case "cb:queue-retry":
+            await manageQueue(acct, msg.key, msg.type === "cb:queue-retry");
+            sendResponse({ ok: true });
+            return;
+          case "cb:queue-flush":
+            sendResponse({ ok: true, ...await sync(acct, {resume: msg.resume === true}) });
+            return;
           case "cb:inject-highlighter": {
             if (typeof msg.tabId !== "number") {
               sendResponse({ ok: false, error: "缺少标签页编号" });

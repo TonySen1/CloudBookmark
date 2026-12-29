@@ -1,190 +1,233 @@
-import { client, type Tokens } from "../../../packages/domain/client";
+import type { Folder, Link } from "../../../packages/domain/html";
+import { canonicalUrl } from "../../../packages/domain/url";
 
+export type Library = {
+  folders: Folder[];
+  links: Link[];
+  syncedAt: number | null;
+};
+export type Action = "bookmarks" | "star" | "trash" | "restore";
+export type Body = Record<string, unknown>;
 export type QueuedOp = {
   key: string;
   accountKey: string;
-  path: string;
-  body: Record<string, unknown>;
+  path: Action;
+  body: Body;
   created: number;
   attempts: number;
   status: "pending" | "paused_auth" | "conflict";
   error?: string;
+  // An interrupted create may already have committed. Retry exactly the
+  // same payload, then apply any later edits using the returned server ID.
+  submitted?: Body;
+  cancelled?: boolean;
 };
 
-const DB_NAME = "cloudbookmark-queue";
-const STORE = "ops";
+export type LocalState = { library?: Library; ops: QueuedOp[] };
 
 export function accountKey(base: string, username: string) {
-  return `${base.replace(/\/$/, "")}|${username}`;
+  return base.replace(/\/$/, "") + "|" + username;
 }
 
-function openDB(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(STORE)) {
-        db.createObjectStore(STORE, { keyPath: "key" });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-function txDone(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
-  });
-}
-
-export async function enqueueOp(
-  op: Omit<QueuedOp, "key" | "created" | "attempts" | "status"> & {
-    key?: string;
-    created?: number;
-  },
-): Promise<QueuedOp> {
-  const db = await openDB();
-  try {
-    const record: QueuedOp = {
-      key: op.key || crypto.randomUUID(),
-      accountKey: op.accountKey,
-      path: op.path,
-      body: op.body,
-      created: op.created || Date.now(),
-      attempts: 0,
-      status: "pending",
-    };
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put(record);
-    await txDone(tx);
-    return record;
-  } finally {
-    db.close();
-  }
-}
-
-export async function listOps(acct?: string): Promise<QueuedOp[]> {
-  const db = await openDB();
-  try {
-    const items = await new Promise<QueuedOp[]>((resolve, reject) => {
-      const tx = db.transaction(STORE, "readonly");
-      const req = tx.objectStore(STORE).getAll();
-      req.onsuccess = () => resolve((req.result as QueuedOp[]) || []);
-      req.onerror = () => reject(req.error);
+function apply(links: Link[], op: QueuedOp, createdId = "local:" + op.key) {
+  const { path, body } = op;
+  if (op.cancelled) return;
+  if (path === "bookmarks" && !body.id) {
+    links.unshift({
+      title: "",
+      url: "",
+      note: "",
+      tags: [],
+      collection: null,
+      trashed: null,
+      created: new Date(op.created).toISOString(),
+      ...body,
+      id: createdId,
+      version: 1,
     });
-    return items
-      .filter((x) => !acct || x.accountKey === acct)
-      .sort((a, b) => a.created - b.created);
-  } finally {
-    db.close();
+    return;
   }
+  const i = links.findIndex((b) => b.id === body.id);
+  if (i < 0) return;
+  const old = links[i];
+  const patch =
+    path === "bookmarks"
+      ? body
+      : path === "star"
+        ? { favorite: !!body.favorite }
+        : {
+            trashed:
+              path === "trash" ? new Date(op.created).toISOString() : null,
+          };
+  links[i] = { ...old, ...patch, version: old.version + 1 };
 }
 
-export async function removeOp(key: string): Promise<void> {
-  const db = await openDB();
-  try {
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).delete(key);
-    await txDone(tx);
-  } finally {
-    db.close();
-  }
+// The last acknowledged snapshot stays intact. Removing a pending operation
+// or marking it conflicted automatically rolls its optimistic change back.
+export function project({ library, ops }: LocalState): Library {
+  const links = library?.links.slice() || [];
+  for (const op of ops) if (op.status !== "conflict") apply(links, op);
+  return {
+    folders: library?.folders || [],
+    links,
+    syncedAt: library?.syncedAt ?? null,
+  };
 }
 
-async function putOp(record: QueuedOp): Promise<void> {
-  const db = await openDB();
-  try {
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put(record);
-    await txDone(tx);
-  } finally {
-    db.close();
-  }
+function operation(
+  accountKey: string,
+  path: Action,
+  body: Body,
+  created: number,
+): QueuedOp {
+  return {
+    accountKey,
+    key: crypto.randomUUID(),
+    path,
+    body,
+    created,
+    attempts: 0,
+    status: "pending",
+  };
 }
 
-export async function retryOp(key: string): Promise<void> {
-  const db = await openDB();
-  try {
-    const tx = db.transaction(STORE, "readwrite");
-    const store = tx.objectStore(STORE);
-    const req = store.get(key);
-    await new Promise<void>((resolve, reject) => {
-      req.onsuccess = () => {
-        const rec = req.result as QueuedOp | undefined;
-        if (rec) {
-          rec.status = "pending";
-          delete rec.error;
-          store.put(rec);
-        }
-        resolve();
-      };
-      req.onerror = () => reject(req.error);
-    });
-    await txDone(tx);
-  } finally {
-    db.close();
+export function enqueue(
+  state: LocalState,
+  acct: string,
+  path: Action,
+  input: Body,
+) {
+  const body = { ...input };
+  if (path === "bookmarks") {
+    if (typeof body.url !== "string" || !canonicalUrl(body.url))
+      throw Error("仅支持 HTTP 或 HTTPS 网页");
+    body.title = String(body.title || "").trim() || new URL(body.url).hostname;
+    body.note = String(body.note || "").trim();
+    body.collection = body.collection || null;
+    body.tags = [
+      ...new Set(
+        Array.isArray(body.tags)
+          ? body.tags.map((v) => String(v).trim()).filter(Boolean)
+          : [],
+      ),
+    ];
   }
-}
-
-export async function resumeAuthOps(acct: string): Promise<void> {
-  const items = await listOps(acct);
-  for (const op of items) {
-    if (op.status === "paused_auth") {
-      op.status = "pending";
-      delete op.error;
-      await putOp(op);
+  if (typeof body.id === "string" && body.id.startsWith("local:")) {
+    const op = state.ops.find(
+      (o) =>
+        "local:" + o.key === body.id && o.path === "bookmarks" && !o.body.id,
+    );
+    if (!op) throw Error("书签已同步，请刷新后重试");
+    if (path === "trash") {
+      if (op.submitted) op.cancelled = true;
+      else state.ops.splice(state.ops.indexOf(op), 1);
+    } else if (path === "star") op.body.favorite = body.favorite;
+    else if (path === "bookmarks") {
+      delete body.id;
+      delete body.version;
+      Object.assign(op.body, body);
     }
+    return;
   }
+  if (body.id) {
+    const link = project(state).links.find((b) => b.id === body.id);
+    if (!link || link.version !== body.version)
+      throw Error("书签已变动，请刷新后重试");
+  } else if (path !== "bookmarks") throw Error("缺少书签编号");
+  const created = Math.max(Date.now(), (state.ops.at(-1)?.created || 0) + 1);
+  const op = operation(acct, path, body, created);
+  state.ops.push(op);
+  return body.id || "local:" + op.key;
 }
 
-export async function flushQueue(
-  base: string,
-  auth: Tokens | null,
-  username: string,
-  saveTokens: (t: Tokens | null) => void,
-): Promise<{ sent: number; ops: QueuedOp[] }> {
-  const acct = accountKey(base, username);
-  if (!auth || !base || !username) return { sent: 0, ops: await listOps(acct) };
-  const api = client(base.replace(/\/$/, ""), auth, saveTokens);
-  const items = await listOps(acct);
-  let sent = 0;
-  let scheduleRetry = false;
-  for (const op of items) {
+export function prepare(op: QueuedOp) {
+  if (String(op.body.id).startsWith("local:"))
+    throw Error("无效的本地书签编号");
+  if (op.path === "bookmarks" && !op.body.id) {
+    op.submitted ??= { ...op.body };
+    return op.submitted;
+  }
+  return op.body;
+}
+
+export function acknowledge(state: LocalState, key: string, id: string) {
+  const i = state.ops.findIndex((o) => o.key === key);
+  if (i < 0) return;
+  const [op] = state.ops.splice(i, 1);
+  const follow: QueuedOp[] = [];
+  if (op.submitted) {
+    let version = 1;
+    const next = (path: Action, body: Body = {}) =>
+      follow.push(
+        operation(
+          op.accountKey,
+          path,
+          { ...body, id, version: version++ },
+          op.created,
+        ),
+      );
+    if (op.cancelled) next("trash");
+    else {
+      const { favorite, ...desired } = op.body;
+      const { favorite: ignored, ...sent } = op.submitted;
+      if (JSON.stringify(desired) !== JSON.stringify(sent))
+        next("bookmarks", desired);
+      if (favorite) next("star", { favorite: true });
+    }
+    op.body = { ...op.submitted, favorite: false };
+    op.cancelled = false;
+  }
+  state.library ??= { links: [], folders: [], syncedAt: null };
+  apply(state.library.links, op, id);
+  state.ops.splice(i, 0, ...follow);
+}
+
+export function retryConflict(state: LocalState, key: string) {
+  const op = state.ops.find((o) => o.key === key);
+  if (!op || op.status !== "conflict") return;
+  // A user-initiated retry is a new request against the refreshed version.
+  const current = state.library?.links.find((b) => b.id === op.body.id);
+  if (current) op.body.version = current.version;
+  op.key = crypto.randomUUID();
+  op.status = "pending";
+  delete op.error;
+}
+
+export function pauseForLogin(ops: QueuedOp[]) {
+  for (const op of ops) {
     if (op.status !== "pending") continue;
-    try {
-      await api(op.path, op.body, op.key as `${string}-${string}-${string}-${string}-${string}`);
-      await removeOp(op.key);
-      sent++;
-    } catch (e: any) {
-      const status = Number(e?.status || 0);
-      if (status === 401) {
-        for (const other of items) {
-          if (other.status === "pending") {
-            other.status = "paused_auth";
-            other.error = e?.message || "登录已过期，请重新登录";
-            await putOp(other);
-          }
+    op.status = "paused_auth";
+    op.error = "登录已过期，请重新登录";
+  }
+}
+
+export function failOp(
+  ops: QueuedOp[],
+  key: string,
+  error: { status?: number; message: string },
+) {
+  const op = ops.find((o) => o.key === key);
+  if (!op) return;
+  op.attempts++;
+  op.error = error.message;
+  if (error.status === 401 || error.status === 403) {
+    pauseForLogin(ops);
+  } else if (
+    error.status &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    ![408, 429].includes(error.status)
+  ) {
+    op.status = "conflict";
+    // A following version can accidentally match the concurrent server edit.
+    // Require explicit resolution before applying dependent operations.
+    if (op.body.id)
+      for (const later of ops.slice(ops.indexOf(op) + 1)) {
+        if (later.body.id === op.body.id && later.status === "pending") {
+          later.status = "conflict";
+          later.error = "同一书签的前序操作存在冲突";
         }
-        break;
       }
-      if (status === 409) {
-        op.status = "conflict";
-        op.attempts += 1;
-        op.error = e?.message || "版本或请求冲突";
-        await putOp(op);
-        continue;
-      }
-      op.attempts += 1;
-      op.error = e?.message || "网络不可用";
-      await putOp(op);
-      scheduleRetry = true;
-    }
   }
-  if (scheduleRetry && typeof chrome !== "undefined" && chrome.alarms) {
-    chrome.alarms.create("cb-queue-flush", { delayInMinutes: 1 });
-  }
-  return { sent, ops: await listOps(acct) };
+  return op.status;
 }

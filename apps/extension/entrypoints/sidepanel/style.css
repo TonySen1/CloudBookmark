@@ -193,3 +193,13 @@ textarea {
   margin: 0;
   word-break: break-all;
 }
+
+.sp-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.sp-filters select {
+  min-width: 0;
+  padding-inline: 4px;
+}

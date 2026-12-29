@@ -10,14 +10,10 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { BrandMark } from "./BrandMark";
-import { client, type Tokens } from "../../../packages/domain/client";
-import {
-  accountKey,
-  listOps,
-  removeOp,
-  retryOp,
-  type QueuedOp,
-} from "./queue";
+import { NetworkError, type Tokens } from "../../../packages/domain/client";
+import { accountKey, type QueuedOp } from "./queue";
+import { extensionClient } from "./session";
+import { useLibrary, request } from "./useLibrary";
 import "./settings.css";
 
 type Tab = "extension" | "account" | "import" | "backup" | "2fa";
@@ -40,7 +36,11 @@ export function SettingsView({
   const [auth, setAuth] = useState<Tokens | null>(null);
   const [username, setUsername] = useState("");
   const [origins, setOrigins] = useState<string[]>([]);
-  const [ops, setOps] = useState<QueuedOp[]>([]);
+  const [address, setAddress] = useState(base);
+  const [background, setBackground] = useState(true);
+  const acct = auth && username ? accountKey(base, username) : "";
+  const library = useLibrary(acct, false);
+  const { ops, offline, syncedAt } = library;
   const [serverVer, setServerVer] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -60,44 +60,43 @@ export function SettingsView({
   // Backup state
   const [backup, setBackup] = useState<any>();
 
-  const api = useMemo(
-    () =>
-      client(base.replace(/\/$/, ""), auth, (t) => {
-        setAuth(t);
-        void chrome.storage.local.set({ auth: t });
-      }),
-    [base, auth],
-  );
+  const api = useMemo(() => extensionClient({base, auth, username}), [base, auth, username]);
 
   async function loadLocal() {
     const data = (await chrome.storage.local.get([
       "base",
       "auth",
       "username",
-      "authorizedOrigins",
+      "authorizedOrigins", "backgroundSync",
     ])) as {
       base?: string;
       auth?: Tokens | null;
       username?: string;
-      authorizedOrigins?: string[];
+      authorizedOrigins?: string[]; backgroundSync?: boolean;
     };
     const nextBase = (data.base || "http://127.0.0.1:13789").replace(/\/$/, "");
     const nextUser = data.username || "";
     setBase(nextBase);
+    setAddress(nextBase);
+    setBackground(data.backgroundSync !== false);
     setAuth(data.auth || null);
     setUsername(nextUser);
     setNewUser(nextUser);
     setOrigins(data.authorizedOrigins || []);
-    setOps(await listOps(accountKey(nextBase, nextUser)));
   }
 
   useEffect(() => {
     void loadLocal();
+    const changed = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area === "local" && (changes.auth || changes.base || changes.username)) void loadLocal();
+    };
+    chrome.storage.onChanged.addListener(changed);
+    return () => chrome.storage.onChanged.removeListener(changed);
   }, []);
 
   useEffect(() => {
     setMsg("");
-    if (!auth) return;
+    if (!auth || offline) return;
     if (tab === "account" || tab === "2fa") {
       void api("account")
         .then((info) => {
@@ -113,15 +112,16 @@ export function SettingsView({
         .then((info) => setBackup(info))
         .catch((e) => setMsg(e.message || "读取备份状态失败"));
     }
-  }, [tab, !!auth]);
+  }, [tab, acct, offline]);
 
   async function run(fn: () => Promise<void>) {
     setMsg("");
     setBusy(true);
     try {
+      if (tab !== "extension" && offline) throw Error("此操作需要联网，请先刷新缓存重试连接");
       await fn();
     } catch (e: any) {
-      setMsg(e?.message || "操作失败");
+      setMsg(e instanceof NetworkError ? "此操作需要联网，请稍后重试" : e?.message || "操作失败");
     } finally {
       setBusy(false);
     }
@@ -130,7 +130,7 @@ export function SettingsView({
   async function checkConnection() {
     setMsg("");
     try {
-      const url = new URL(base.trim());
+      const url = new URL(address.trim());
       if (
         !(
           url.protocol === "https:" ||
@@ -153,17 +153,12 @@ export function SettingsView({
           return;
         }
       }
-      const r = await fetch(url.origin + "/api/status", { redirect: "error" });
-      if (!r.ok) throw Error(`HTTP ${r.status}`);
-      const j = (await r.json()) as { initialized?: boolean; version?: string };
-      const prev = (
-        (await chrome.storage.local.get("base")) as { base?: string }
-      ).base;
-      await chrome.storage.local.set({ base: url.origin });
-      if (prev && prev.replace(/\/$/, "") !== url.origin) {
-        await chrome.storage.local.remove("auth");
+      const j = await extensionClient({ base: url.origin, username: "", auth: null })("status");
+      if (base !== url.origin) {
+        await navigator.locks.request("cb-session", () => chrome.storage.local.set({ base: url.origin, auth: null, username: "" }));
         setAuth(null);
-      }
+        setUsername("");
+      } else await chrome.storage.local.set({ base: url.origin });
       setBase(url.origin);
       if (j.version) setServerVer(j.version);
       setMsg(
@@ -187,16 +182,10 @@ export function SettingsView({
   }
 
   async function syncQueue() {
-    setMsg("");
-    const resp = (await chrome.runtime.sendMessage({
-      type: "cb:queue-flush",
-    })) as { ok?: boolean; sent?: number; ops?: QueuedOp[]; error?: string };
-    if (!resp?.ok) {
-      setMsg(resp?.error || "同步失败");
-      return;
-    }
-    setOps(resp.ops || []);
-    setMsg(`同步完成：成功提交 ${resp.sent || 0} 条`);
+    const result = await library.refresh();
+    if (!result) return;
+    setMsg(result.offline ? "当前离线，已保留本地书签与待同步操作" :
+      "缓存已刷新，已提交 " + result.sent + " 条操作" + (result.ops.length ? "，仍有 " + result.ops.length + " 条待处理" : ""));
   }
 
   const navItems: Array<[Tab, string, React.ComponentType<{ size?: number }>]> = [
@@ -236,7 +225,7 @@ export function SettingsView({
           </button>
         ))}
         <div className="cb-s-ver">
-          CloudBookmark v0.6.3{serverVer ? ` · 服务端 v${serverVer}` : ""}
+          CloudBookmark v0.6.4{serverVer ? ` · 服务端 v${serverVer}` : ""}
         </div>
       </div>
 
@@ -252,7 +241,9 @@ export function SettingsView({
             }[tab]
           }
         </h2>
-        {msg && <div className="cb-s-msg">{msg}</div>}
+        {msg && <div className="cb-s-msg" role="status">{msg}</div>}
+        {library.error && <div className="cb-s-msg">{library.error}</div>}
+        {offline && tab !== "extension" && <div className="cb-s-msg">当前离线，此页面的操作需要联网。</div>}
 
         {tab === "extension" && (
           <>
@@ -262,8 +253,8 @@ export function SettingsView({
                 <input
                   type="url"
                   aria-label="服务器地址"
-                  value={base}
-                  onChange={(e) => setBase(e.target.value)}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
                 />
                 <button
                   type="button"
@@ -274,10 +265,33 @@ export function SettingsView({
                 </button>
               </div>
               <p className="cb-s-muted">
-                当前账号：{username || "未登录"} · 扩展版本：0.6.3
+                当前账号：{username || "未登录"} · 扩展版本：0.6.4
               </p>
             </div>
 
+            <div className="cb-s-sec">
+              <h3>本地书签缓存</h3>
+              <p className="cb-s-muted">
+                {offline ? "离线 · " : ""}已缓存 {library.links.length} 条书签 · 上次同步 {syncedAt ? new Date(syncedAt).toLocaleString() : "尚未同步"}
+              </p>
+              <label className="cb-s-check">
+                <input type="checkbox" checked={background} onChange={(e) => {
+                  setBackground(e.target.checked);
+                  void chrome.storage.local.set({ backgroundSync: e.target.checked });
+                }} />
+                启动时及每 15 分钟后台同步
+              </label>
+              <div className="cb-s-row">
+                <button type="button" className="cb-s-btn" disabled={!acct || busy || library.refreshing}
+                  onClick={() => void run(syncQueue)}>{library.refreshing ? "正在刷新…" : "立即刷新缓存"}</button>
+                <button type="button" className="cb-s-btn danger" disabled={!acct || busy || library.refreshing}
+                  onClick={() => void run(async () => {
+                    await request(acct, "cb:cache-clear");
+                    await library.read();
+                    setMsg("本地缓存已清空，未提交的操作仍保留在队列中");
+                  })}>清空本地缓存</button>
+              </div>
+            </div>
             <div className="cb-s-sec">
               <h3>网页划线权限</h3>
               <p className="cb-s-muted">
@@ -312,7 +326,7 @@ export function SettingsView({
                 <button
                   type="button"
                   className="cb-s-btn"
-                  onClick={() => void syncQueue()}
+                  disabled={!acct || busy || library.refreshing} onClick={() => void run(syncQueue)}
                 >
                   立即同步
                 </button>
@@ -335,12 +349,14 @@ export function SettingsView({
                       </p>
                     </div>
                     <div className="cb-s-row">
-                      {op.status !== "pending" && (
+                      {op.status === "conflict" && (
                         <button
                           type="button"
                           className="cb-s-btn"
+                          title="按上次同步的书签版本重新提交此操作"
+                          disabled={busy || library.refreshing}
                           onClick={() =>
-                            void retryOp(op.key).then(() => syncQueue())
+                            void run(async () => { await request(acct, "cb:queue-retry", {key: op.key}); await syncQueue(); })
                           }
                         >
                           重试
@@ -349,8 +365,9 @@ export function SettingsView({
                       <button
                         type="button"
                         className="cb-s-btn danger"
+                        disabled={busy || library.refreshing}
                         onClick={() =>
-                          void removeOp(op.key).then(() => loadLocal())
+                          void run(async () => { await request(acct, "cb:queue-remove", {key: op.key}); await library.read(); })
                         }
                       >
                         删除

@@ -1,14 +1,15 @@
 {
   "name": "cloudbookmark",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "test:browser": "tsx tests/browser.ts",
+    "test:offline": "tsx tests/offline-browser.ts",
     "start": "tsx apps/api/start.ts",
     "build": "tsc --noEmit && vite build apps/web && wxt zip apps/extension -b chrome",
-    "test": "tsx --test tests/api.test.ts",
+    "test": "tsx --test tests/api.test.ts tests/offline.test.ts",
     "local": "tsx scripts/local.ts"
   },
   "dependencies": {

@@ -30,22 +30,17 @@ import {
   PanelLeftOpen,
   Settings,
 } from "lucide-react";
-import { client, type Tokens } from "../../../../packages/domain/client";
+import { NetworkError, type Tokens } from "../../../../packages/domain/client";
 import type { Folder as Group, Link } from "../../../../packages/domain/html";
-import {
-  accountKey,
-  enqueueOp,
-  listOps,
-  resumeAuthOps,
-} from "../../lib/queue";
+import { accountKey } from "../../lib/queue";
+import { extensionClient } from "../../lib/session";
+import { OfflineStatus, useLibrary } from "../../lib/useLibrary";
 import "./style.css";
 import { useListMotion } from "../../../../packages/motion";
 import { BrandMark } from "../../lib/BrandMark";
 import { Login403 } from "./Login403";
 import { SettingsView } from "../../lib/SettingsView";
 import { canonicalUrl } from "../../../../packages/domain/url";
-type LibraryData = { links: Link[]; folders: Group[] };
-const empty: LibraryData = { links: [], folders: [] };
 const browseSystems = [
   ["all", "全部书签", Library],
   ["stars", "星标书签", Star],
@@ -81,7 +76,6 @@ function Popup() {
     [auth, login] = useState<Tokens | null>(null),
     [ready, init] = useState(false),
     [name, user] = useState(""),
-    [lib, set] = useState<LibraryData>(empty),
     [msg, show] = useState(""),
     [undoTrash, setUndoTrash] = useState<{ id: string; version: number } | null>(null),
     [justSavedId, setJustSavedId] = useState<string | null>(null),
@@ -97,7 +91,6 @@ function Popup() {
     [dense, compact] = useState(false),
     [menu, drop] = useState(""),
     [draft, edit] = useState<Partial<Link> | "folder">(),
-    [queueCount, setQueueCount] = useState(0),
     [settingsOpen, setSettingsOpen] = useState(false),
     [loginCode, setLoginCode] = useState(""),
     [activeUrl, setActiveUrl] = useState(""),
@@ -143,22 +136,18 @@ function Popup() {
   }, [rail]);
   const input = useRef<HTMLInputElement>(null);
   const pendingAuth = useRef<Tokens | null>(null);
-  const { folders, links } = lib;
+  const acct = auth && name ? accountKey(base, name) : "";
+  const resume = useRef(false);
+  const lib = useLibrary(acct, true, resume);
+  const { folders, links, offline } = lib;
+  const queueCount = lib.ops.length;
   const current = folders.find((f) => f.id === view);
   const title =
     current?.title || allSystems.find(([id]) => id === view)?.[1] || "全部书签";
-  const api = useMemo(
-    () =>
-      client(base, auth, (t) => {
-        login(t);
-        chrome.storage.local.set({ auth: t });
-        if (!t) {
-          set(empty);
-          edit(undefined);
-        }
-      }),
-    [base, auth],
-  );
+  const api = useMemo(() => extensionClient({base: base.replace(/\/$/, ""), auth, username: name}), [base, auth, name]);
+  function online() {
+    if (offline) throw Error("此操作需要联网，请先重试连接");
+  }
   useEffect(() => {
     chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
     chrome.storage.local
@@ -188,8 +177,29 @@ function Popup() {
     ) => {
       if (area !== "local") return;
       if (changes.base?.newValue) setBase(String(changes.base.newValue));
+      if (changes.username) user(String(changes.username.newValue || ""));
+      const status = changes.cacheStatus?.newValue as {
+        accountKey: string;
+        replacement?: {local: string; id: string; version: number};
+      } | undefined;
+      const resolved = status?.replacement;
+      if (resolved) {
+        setJustSavedId((id) => id === resolved.local ? resolved.id : id);
+        edit((item) => item && item !== "folder" && item.id === resolved.local
+          ? {...item, id: resolved.id, version: resolved.version} : item);
+      }
       if ("auth" in changes) {
         const next = (changes.auth.newValue as Tokens | null) || null;
+        if (!next) {
+          edit(undefined);
+          preview(undefined);
+          setSettingsOpen(false);
+          setUndoTrash(null);
+          setJustSavedId(null);
+          setActiveTag("");
+          search("");
+          show("");
+        }
         login((cur) => (next ? (cur ? next : cur) : null));
       }
     };
@@ -210,50 +220,21 @@ function Popup() {
     } catch (e: any) {
       if (e?.code) setLoginCode(String(e.code));
       show(
-        e.message === "Failed to fetch"
-          ? "无法连接书签服务，请检查服务器地址和运行状态"
+        e instanceof NetworkError
+          ? "此操作需要联网，请检查书签服务或重试连接"
           : e.message,
       );
     } finally {
       wait(false);
     }
   }
-  async function refreshQueueCount(b = base, u = name) {
-    try {
-      const ops = await listOps(accountKey(b, u));
-      setQueueCount(ops.length);
-    } catch {
-      setQueueCount(0);
-    }
-  }
-  async function load(next = view) {
-    const data: LibraryData = await api("library");
-    set(data);
-    void chrome.storage.local.set({
-      libraryCache: {
-        base,
-        username: name,
-        links: data.links.map((l) => ({
-          title: l.title,
-          url: l.url,
-          tags: l.tags,
-          trashed: l.trashed,
-        })),
-      },
-    });
-    void refreshQueueCount();
-    if (
-      !allSystems.some(([k]) => k === next) &&
-      !data.folders.some((f) => f.id === next)
-    )
-      next = "all";
-    select(next);
-    return data;
-  }
   useEffect(() => {
-    if (auth) {
-      run(async () => {
-        const data = await load();
+    if (lib.syncedAt && !allSystems.some(([k]) => k === view) && !folders.some((f) => f.id === view)) select("all");
+  }, [folders, lib.syncedAt, view]);
+  useEffect(() => {
+    if (!acct) return;
+    let cancelled = false;
+    void (async () => {
         const { pending } = (await chrome.storage.session.get("pending")) as {
           pending?: {
             created: number;
@@ -262,7 +243,9 @@ function Popup() {
             note?: string;
           };
         };
-        if (!pending) return;
+        if (!pending || cancelled) return;
+        const data = await lib.initialLibrary();
+        if (cancelled) return;
         await chrome.storage.session.remove("pending");
         if (Date.now() - pending.created > 120000) return;
         if (!pending.url || !/^https?:/.test(pending.url))
@@ -284,10 +267,10 @@ function Popup() {
               },
         );
         if (existing) show("此页面已收藏，可直接编辑");
-      });
-      input.current?.focus();
-    }
-  }, [!!auth]);
+    })().catch((e) => show(e.message));
+    input.current?.focus();
+    return () => { cancelled = true; };
+  }, [acct]);
   function go(id: string) {
     select(id);
     search("");
@@ -395,14 +378,15 @@ function Popup() {
                   const link = links.find((x) => x.id === src.id);
                   if (!link) return;
                   run(async () => {
-                    await api("bookmarks", { ...link, collection: f.id });
-                    await load();
+                    const {id, version, title, url, tags, note} = link;
+                    await lib.write("bookmarks", { id, version, title, url, tags, note, collection: f.id });
                     show("已移动到 " + f.title);
                   });
                 } else {
                   run(async () => {
+                    online();
                     await api("arrange", { id: src.id, target: f.id, place: "after" });
-                    await load();
+                    await lib.refresh();
                     show("合集顺序已更新");
                   });
                 }
@@ -467,26 +451,9 @@ function Popup() {
         collection: targetCollection,
         tags: [] as string[],
       };
-      let saved: any;
-      try {
-        saved = await api("bookmarks", payload);
-      } catch (e: any) {
-        if (!e?.status || e?.message === "Failed to fetch") {
-          await enqueueOp({
-            accountKey: accountKey(base, name),
-            path: "bookmarks",
-            body: payload,
-          });
-          chrome.alarms?.create("cb-queue-flush", { delayInMinutes: 1 });
-          await refreshQueueCount();
-          show("网络不可用，已加入离线队列，恢复后自动同步");
-          return;
-        }
-        throw e;
-      }
+      const id = await lib.write("bookmarks", payload);
       setUndoTrash(null);
-      setJustSavedId(saved?.id || null);
-      await load(targetCollection || view);
+      setJustSavedId(id || null);
       document.querySelector(".results")?.scrollTo(0, 0);
       show("已收藏到 " + (current?.title || "未分类"));
     });
@@ -522,12 +489,11 @@ function Popup() {
                 onClick={() => {
                   const target = undoTrash;
                   run(async () => {
-                    await api("restore", {
+                    await lib.write("restore", {
                       id: target.id,
                       version: target.version,
                     });
                     setUndoTrash(null);
-                    await load();
                     show("已恢复书签");
                   });
                 }}
@@ -591,19 +557,14 @@ function Popup() {
               password: cred.password,
               ...(cred.totp ? { totp: cred.totp } : {}),
             });
-            await chrome.storage.local.set({
+            await navigator.locks.request("cb-session", () => chrome.storage.local.set({
               auth: t,
               base: url.origin,
               username: cred.username,
-            });
+            }));
             user(cred.username);
             setBase(url.origin);
-            await resumeAuthOps(
-              accountKey(url.origin, cred.username),
-            ).catch(() => {});
-            void chrome.runtime
-              .sendMessage({ type: "cb:queue-flush" })
-              .catch(() => {});
+            resume.current = true;
             pendingAuth.current = t;
             succeeded = true;
           });
@@ -630,7 +591,7 @@ function Popup() {
               setHighlightSaved(d.highlightSaved !== false);
               if (d.base) setBase(d.base);
             });
-          void run(() => load());
+          void lib.read();
         }}
       />
     );
@@ -799,15 +760,14 @@ function Popup() {
                   onClick={() =>
                     run(async () => {
                       try {
-                        await api("logout", {});
+                        if (!offline) await api("logout", {});
                       } finally {
-                        await chrome.storage.local.remove([
+                        await navigator.locks.request("cb-session", () => chrome.storage.local.remove([
                           "auth",
                           "view",
                           "collapsed",
-                        ]);
+                        ]));
                         login(null);
-                        set(empty);
                         go("all");
                         fold([]);
                       }
@@ -857,7 +817,7 @@ function Popup() {
             title="刷新"
             aria-label="刷新"
             disabled={busy}
-            onClick={() => run(() => load())}
+            onClick={() => void lib.refresh()}
           >
             <RefreshCw />
           </button>
@@ -930,11 +890,9 @@ function Popup() {
               }}
               onClick={() =>
                 run(async () => {
-                  const resp = (await chrome.runtime.sendMessage({
-                    type: "cb:queue-flush",
-                  })) as { sent?: number; ops?: unknown[] };
-                  const left = resp?.ops?.length || 0;
-                  setQueueCount(left);
+                  const resp = await lib.refresh();
+                  if (!resp) return;
+                  const left = resp.ops.length;
                   show(
                     left
                       ? `已同步 ${resp?.sent || 0} 条，仍有 ${left} 条待处理`
@@ -977,6 +935,7 @@ function Popup() {
             {dense ? <Rows2 /> : <Rows3 />}
           </button>
         </div>
+        <OfflineStatus library={lib} />
         {!draft && !tabs && message()}
         <div ref={listRef} className={"results " + (dense ? "dense" : "")}>
           {rows.map((b) => {
@@ -1020,9 +979,11 @@ function Popup() {
                 const insertAt = ids.indexOf(b.id) + (place === "after" ? 1 : 0);
                 ids.splice(insertAt, 0, src.id);
                 run(async () => {
+                  online();
+                  if (ids.some((id) => id.startsWith("local:"))) throw Error("请等待书签同步后再排序");
                   await api("arrange-bookmarks", { ids });
                   order("默认顺序");
-                  await load();
+                  await lib.refresh();
                   show("书签顺序已更新");
                 });
               }}
@@ -1070,12 +1031,11 @@ function Popup() {
                     disabled={busy}
                     onClick={() =>
                       run(async () => {
-                        await api("star", {
+                        await lib.write("star", {
                           id: b.id,
                           version: b.version,
                           favorite: !b.favorite,
                         });
-                        await load();
                       })
                     }
                   >
@@ -1098,12 +1058,14 @@ function Popup() {
                   aria-label={b.trashed ? "恢复" : "移至回收站"}
                   onClick={() =>
                     run(async () => {
-                      await api(b.trashed ? "restore" : "trash", {
+                      await lib.write(b.trashed ? "restore" : "trash", {
                         id: b.id,
                         version: b.version,
                       });
-                      await load();
-                      if (!b.trashed) {
+                      if (b.id.startsWith("local:")) {
+                        setUndoTrash(null);
+                        show("已取消本地收藏");
+                      } else if (!b.trashed) {
                         setUndoTrash({ id: b.id, version: b.version + 1 });
                         show("已移至回收站");
                       } else {
@@ -1121,7 +1083,7 @@ function Popup() {
           })}
           {!rows.length && (
             <p>
-              {busy
+              {offline && !lib.syncedAt && !links.length ? "暂无本地书签，请联网后重试" : busy || (lib.refreshing && !lib.syncedAt)
                 ? "正在加载…"
                 : q || activeTag
                   ? "没有匹配的书签"
@@ -1149,13 +1111,15 @@ function Popup() {
           }}
           submit={(items, id) =>
             run(async () => {
+              online();
               const result = await api("save-tabs", {
                 tabs: items,
                 collection: id,
               });
               preview(undefined);
               go(id || "none");
-              await load(id || "none");
+              await lib.refresh();
+              select(id || "none");
               show(
                 "已收藏 " +
                   result.count +
@@ -1188,41 +1152,14 @@ function Popup() {
                   version: folder ? undefined : draft.version,
                   tags: folder ? undefined : v.tags.split(/[,，]/),
                 };
-                let result: any;
-                try {
-                  result = folder
-                    ? await api("collections", {
-                        title: v.title,
-                        parent: v.collection,
-                      })
-                    : await api("bookmarks", payload);
-                } catch (e: any) {
-                  if (
-                    !folder &&
-                    (!e?.status || e?.message === "Failed to fetch")
-                  ) {
-                    await enqueueOp({
-                      accountKey: accountKey(base, name),
-                      path: "bookmarks",
-                      body: payload,
-                    });
-                    chrome.alarms?.create("cb-queue-flush", {
-                      delayInMinutes: 1,
-                    });
-                    await refreshQueueCount();
-                    close();
-                    show("网络不可用，已加入离线队列，恢复后自动同步");
-                    return;
-                  }
-                  if (e?.status === 409) {
-                    throw Error(e.message || "书签已变动，请刷新后重试");
-                  }
-                  throw e;
-                }
-                const next = folder ? result.id : v.collection || "none";
+                let next = v.collection || "none";
+                if (folder) {
+                  online();
+                  next = (await api("collections", { title: v.title, parent: v.collection })).id;
+                  await lib.refresh();
+                } else await lib.write("bookmarks", payload);
                 close();
                 go(next);
-                await load(next);
                 show(
                   folder
                     ? "合集已创建"

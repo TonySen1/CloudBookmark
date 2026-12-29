@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { RefreshCw, Settings, Trash2 } from "lucide-react";
 import { BrandMark } from "../../lib/BrandMark";
-import { client, type Tokens } from "../../../../packages/domain/client";
+import { type Tokens } from "../../../../packages/domain/client";
 import type { Anchor, AnchorState, HighlightColor } from "../../../../packages/domain/annotations";
-import type { Link } from "../../../../packages/domain/html";
+import { accountKey } from "../../lib/queue";
+import { OfflineStatus, useLibrary } from "../../lib/useLibrary";
 import "./style.css";
 import "../../../../packages/motion";
 
@@ -40,7 +41,13 @@ function SidePanel() {
   const [authorized, setAuthorized] = useState(false);
   const [highlights, setHighlights] = useState<HighlightItem[]>([]);
   const [states, setStates] = useState<Record<string, AnchorState>>({});
-  const [links, setLinks] = useState<Link[]>([]);
+  const [username, setUsername] = useState("");
+  const [folder, setFolder] = useState("");
+  const [tag, setTag] = useState("");
+  const [sort, setSort] = useState("default");
+  const acct = auth && username ? accountKey(base, username) : "";
+  const library = useLibrary(tab === "library" ? acct : "");
+  const links = library.links.filter((b) => !b.trashed);
   const [q, setQ] = useState("");
   const [msg, setMsg] = useState("");
   const [noteFor, setNoteFor] = useState<string>("");
@@ -49,16 +56,17 @@ function SidePanel() {
   async function loadPage() {
     setMsg("");
     const data = (await chrome.storage.local.get([
-      "base",
+      "base", "username",
       "auth",
       "authorizedOrigins",
     ])) as {
-      base?: string;
+      base?: string; username?: string;
       auth?: Tokens | null;
       authorizedOrigins?: string[];
     };
     const nextBase = (data.base || "http://127.0.0.1:13789").replace(/\/$/, "");
     setBase(nextBase);
+    setUsername(data.username || "");
     setAuth(data.auth || null);
 
     const [cur] = await chrome.tabs.query({
@@ -107,35 +115,18 @@ function SidePanel() {
     }
   }
 
-  async function loadLibrary() {
-    const data = (await chrome.storage.local.get(["base", "auth"])) as {
-      base?: string;
-      auth?: Tokens | null;
-    };
-    if (!data.auth) return;
-    const api = client(
-      (data.base || base).replace(/\/$/, ""),
-      data.auth,
-      (t) => {
-        setAuth(t);
-        void chrome.storage.local.set({ auth: t });
-      },
-    );
-    try {
-      const lib = await api("library");
-      setLinks((lib.links || []).filter((l: Link) => !l.trashed));
-    } catch (e: any) {
-      setMsg(e?.message || "读取书签失败");
-    }
-  }
-
   useEffect(() => {
     void loadPage();
+    const changed = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area === "local" && (changes.auth || changes.username || changes.base)) {
+        setHighlights([]);
+        void loadPage();
+      }
+    };
+    chrome.storage.onChanged.addListener(changed);
+    return () => chrome.storage.onChanged.removeListener(changed);
   }, []);
-
-  useEffect(() => {
-    if (tab === "library") void loadLibrary();
-  }, [tab]);
+  useEffect(() => { setTag(""); setFolder(""); setQ(""); }, [acct]);
 
   async function authorizeOrigin() {
     if (!activeTab?.url || !/^https?:\/\//i.test(activeTab.url)) return;
@@ -243,7 +234,16 @@ function SidePanel() {
 
   const isHttp = !!activeTab?.url && /^https?:\/\//i.test(activeTab.url);
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  function options(parent: string | null, level = 0): React.ReactNode {
+    return library.folders.filter((f) => f.parent === parent).map((f) => (
+      <React.Fragment key={f.id}>
+        <option value={f.id}>{"　".repeat(level)}{f.title}</option>
+        {options(f.id, level + 1)}
+      </React.Fragment>
+    ));
+  }
   const filteredLinks = links.filter((b) =>
+    (!folder || folder === (b.collection || "none")) && (!tag || b.tags.includes(tag)) &&
     words.every((w) =>
       [b.title, b.url, b.note, ...(b.tags || [])]
         .join(" ")
@@ -252,6 +252,8 @@ function SidePanel() {
     ),
   );
 
+  if (sort === "title") filteredLinks.sort((a,b) => a.title.localeCompare(b.title, "zh-CN"));
+  if (sort === "latest") filteredLinks.sort((a,b) => Date.parse(b.created) - Date.parse(a.created));
   return (
     <div className="sp">
       <div className="sp-head">
@@ -263,7 +265,7 @@ function SidePanel() {
           <button
             className="sp-btn small"
             title="刷新"
-            onClick={() => (tab === "annotations" ? loadPage() : loadLibrary())}
+            onClick={() => (tab === "annotations" ? loadPage() : library.refresh())}
           >
             <RefreshCw size={14} />
           </button>
@@ -291,7 +293,7 @@ function SidePanel() {
         </button>
       </div>
       <div key={tab} className="sp-body">
-        {msg && <div className="sp-msg">{msg}</div>}
+        {tab === "annotations" && msg && <div className="sp-msg">{msg}</div>}
         {tab === "annotations" ? (
           <>
             {!auth && (
@@ -405,6 +407,7 @@ function SidePanel() {
           </>
         ) : (
           <>
+            <OfflineStatus library={library} />
             <input
               className="sp-input"
               type="search"
@@ -412,7 +415,23 @@ function SidePanel() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            {filteredLinks.slice(0, 60).map((b) => (
+            <div className="sp-filters">
+              <select aria-label="合集" className="sp-input" value={folder} onChange={(e) => setFolder(e.target.value)}>
+                <option value="">全部合集</option>
+                <option value="none">未分类</option>
+                {options(null)}
+              </select>
+              <select aria-label="标签" className="sp-input" value={tag} onChange={(e) => setTag(e.target.value)}>
+                <option value="">全部标签</option>
+                {[...new Set(links.flatMap((b) => b.tags))].sort().map((t) => <option key={t}>{t}</option>)}
+              </select>
+              <select aria-label="排序" className="sp-input" value={sort} onChange={(e) => setSort(e.target.value)}>
+                <option value="default">默认顺序</option>
+                <option value="latest">最新收藏</option>
+                <option value="title">按标题</option>
+              </select>
+            </div>
+            {filteredLinks.map((b) => (
               <a
                 className="sp-row"
                 key={b.id}
@@ -425,7 +444,7 @@ function SidePanel() {
               </a>
             ))}
             {!filteredLinks.length && (
-              <p className="sp-muted">{auth ? "没有匹配的书签" : "请先登录"}</p>
+              <p className="sp-muted">{!auth ? "请先登录" : library.offline && !library.syncedAt && !links.length ? "暂无本地书签，请联网后重试" : library.refreshing && !library.syncedAt ? "正在加载…" : "没有匹配的书签"}</p>
             )}
           </>
         )}

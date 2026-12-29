@@ -1,3 +1,4 @@
+import { waitForExtension } from "./extension-wait";
 import { chromium } from "playwright";
 import { createApp } from "../apps/api/app.ts";
 import { startPostgres } from "../scripts/postgres.ts";
@@ -719,7 +720,12 @@ try {
       popup.setDefaultTimeout(4500);
       popup.on("pageerror", (e) => console.error(e));
       const writes: string[] = [];
-      popup.on("request", (req) => {
+      const waitForQueue = () =>
+        waitForExtension(popup, async () => {
+          const queue = await chrome.runtime.sendMessage({ type: "cb:queue-list" });
+          return queue.ok && queue.ops.length === 0;
+        });
+      ctx.on("request", (req) => {
         if (req.url().endsWith("/api/bookmarks")) writes.push(req.url());
       });
       await popup.getByRole("button", { name: "登录书签库" }).click();
@@ -755,12 +761,14 @@ try {
       await popup.getByText("开发资源 " + channel, { exact: true }).click();
       await popup.getByTitle("收藏当前页").click();
       await popup.getByText("已收藏到 开发资源 " + channel).waitFor();
+      await waitForQueue();
       assert.equal(writes.length, 1);
       assert.equal(await popup.locator(".saved-dot").count(), 0);
       await popup.getByTitle("当前页面已收藏（点击编辑）").click();
       await popup.getByLabel("标题").fill("扩展保存 " + channel);
       await popup.getByText("保存更改").click();
       await popup.getByText("更改已保存").waitFor();
+      await waitForQueue();
       assert.equal(writes.length, 2);
       await popup.getByTitle("选项").click();
       await popup.locator(".cb-settings").waitFor();
@@ -772,6 +780,7 @@ try {
       await popup.getByLabel("搜索书签").waitFor();
       await popup.reload();
       await popup.getByText("扩展保存 " + channel, { exact: true }).waitFor();
+      await waitForQueue();
       assert.equal(writes.length, 2);
       await popup.getByTitle("编辑书签").click();
       await popup.getByLabel("标签").fill("测试");
@@ -794,7 +803,7 @@ try {
       await optionsPage.getByLabel("服务器地址").fill(base);
       await optionsPage.getByRole("button", { name: "检测连接" }).click();
       await optionsPage.getByText(/连接成功/).waitFor();
-      await optionsPage.getByText("扩展版本：0.6.3").waitFor();
+      await optionsPage.getByText("扩展版本：0.6.4").waitFor();
       const savedBase = await optionsPage.evaluate(async () => {
         const d = (await chrome.storage.local.get("base")) as { base?: string };
         return d.base;
@@ -810,7 +819,7 @@ try {
       await optionsPage.evaluate(
         async ({ baseUrl, user, qUrl, otherKey }) => {
           await new Promise<void>((resolve, reject) => {
-            const req = indexedDB.open("cloudbookmark-queue", 1);
+            const req = indexedDB.open("cloudbookmark-queue");
             req.onupgradeneeded = () => {
               if (!req.result.objectStoreNames.contains("ops")) {
                 req.result.createObjectStore("ops", { keyPath: "key" });
@@ -857,7 +866,7 @@ try {
       assert.equal(flushRes.ops.length, 0);
       const otherLeft = await optionsPage.evaluate(async (otherKey) => {
         return new Promise<number>((resolve, reject) => {
-          const req = indexedDB.open("cloudbookmark-queue", 1);
+          const req = indexedDB.open("cloudbookmark-queue");
           req.onsuccess = () => {
             const db = req.result;
             const tx = db.transaction("ops", "readonly");
