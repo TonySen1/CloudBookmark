@@ -66,6 +66,33 @@ test("M1 PostgreSQL integration", async (t) => {
     token = (await call("refresh", { refresh: session.refresh })).access;
     await call("refresh", { refresh: session.refresh }, 401);
   });
+  await t.test("password changes revoke other sessions but username changes do not", async () => {
+    const otherDevice = await call("login", creds);
+    const currentDevice = await call("login", creds);
+    const currentPassword = creds.password;
+    const username = creds.username + "-renamed";
+    token = currentDevice.access;
+    assert.deepEqual(await call("account", { username, currentPassword }), {
+      ok: true,
+      username,
+    });
+    token = otherDevice.access;
+    await call("library");
+    token = currentDevice.access;
+    await call("account", { username: creds.username, currentPassword });
+
+    const newPassword = crypto.randomUUID();
+    await call("account", { currentPassword, newPassword });
+    token = otherDevice.access;
+    await call("library", undefined, 401);
+    await call("refresh", { refresh: otherDevice.refresh }, 401);
+    token = currentDevice.access;
+    await call("library");
+    const rotated = await call("refresh", { refresh: currentDevice.refresh });
+    assert.notEqual(rotated.refresh, currentDevice.refresh);
+    token = rotated.access;
+    await call("account", { currentPassword: newPassword, newPassword: currentPassword });
+  });
   const p = await call("collections", { title: "工作" }),
     c = await call("collections", { title: "资料", parent: p.id });
   await t.test("tree cycle and parent deletion rejected", async () => {
@@ -758,7 +785,7 @@ test("M1 PostgreSQL integration", async (t) => {
     const { totpCode } = await import("../apps/api/totp.ts");
     const status = await call("status");
     assert.equal(status.initialized, true);
-    assert.equal(status.version, "0.6.4");
+    assert.equal(status.version, "0.6.5");
 
     const a = await call("bookmarks", { url: "https://order.example/1", title: "排序一" });
     const b = await call("bookmarks", { url: "https://order.example/2", title: "排序二" });

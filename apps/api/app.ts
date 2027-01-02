@@ -20,7 +20,7 @@ import { canonicalUrl } from "../../packages/domain/url.ts";
 import { duplicateGroups } from "./maintenance.ts";
 import { migrate } from "./schema.ts";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "./totp.ts";
-const APP_VERSION = "0.6.4";
+const APP_VERSION = "0.6.5";
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 function fail(message: string, statusCode = 400, code?: string): never {
   throw Object.assign(new Error(message), { statusCode, ...(code ? { code } : {}) });
@@ -248,9 +248,15 @@ export async function createApp(connectionString: string, secret: string) {
     const nextHash = nextPw
       ? await hash(nextPw, { memoryCost: 19456, timeCost: 2, parallelism: 1 })
       : row.password_hash;
-    await sql`update owner_account set username=${nextUser},password_hash=${nextHash} where id=1`.execute(
-      db,
-    );
+    await db.transaction().execute(async (trx) => {
+      await sql`update owner_account set username=${nextUser},password_hash=${nextHash} where id=1`.execute(
+        trx,
+      );
+      if (nextPw) {
+        const currentSid = (req.user as { sid: string }).sid;
+        await sql`delete from sessions where id <> ${currentSid}`.execute(trx);
+      }
+    });
     return { ok: true, username: nextUser };
   });
   app.post("/api/2fa/setup", async () => {

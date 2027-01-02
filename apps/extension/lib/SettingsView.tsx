@@ -225,7 +225,7 @@ export function SettingsView({
           </button>
         ))}
         <div className="cb-s-ver">
-          CloudBookmark v0.6.4{serverVer ? ` · 服务端 v${serverVer}` : ""}
+          CloudBookmark v0.6.5{serverVer ? ` · 服务端 v${serverVer}` : ""}
         </div>
       </div>
 
@@ -265,7 +265,7 @@ export function SettingsView({
                 </button>
               </div>
               <p className="cb-s-muted">
-                当前账号：{username || "未登录"} · 扩展版本：0.6.4
+                当前账号：{username || "未登录"} · 扩展版本：0.6.5
               </p>
             </div>
 

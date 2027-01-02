@@ -263,7 +263,7 @@ function App() {
     [checks, setChecks] = useState<Checks>({ running: false, items: [] }),
     [ready, loaded] = useState(false),
     [now, setNow] = useState(() => Date.now()),
-    [version, setVersion] = useState("0.6.4"),
+    [version, setVersion] = useState("0.6.5"),
     [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => {
     api("status")
